@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>签名回放功能测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .canvas-container {
+            border: 1px solid #ccc;
+            margin: 20px 0;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+        .controls {
+            margin: 20px 0;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .pause-btn {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        .reset-btn {
+            background-color: #dc3545;
+        }
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: 20px;
+        }
+        .progress-bar {
+            height: 10px;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background-color: #007bff;
+            width: 0%;
+            transition: width 0.1s;
+        }
+        .info {
+            margin: 10px 0;
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <h1>签名回放功能测试</h1>
+    
+    <div class="canvas-container">
+        <canvas id="testCanvas" width="600" height="300"></canvas>
+    </div>
+    
+    <div class="controls">
+        <button id="clearBtn">清除签名</button>
+        <button id="playBtn" disabled>播放</button>
+        <button id="pauseBtn" disabled>暂停</button>
+        <button id="resetBtn" disabled>重置</button>
+        
+        <div class="speed-control">
+            <label>回放速度:</label>
+            <input type="range" id="speedSlider" min="0.25" max="4" step="0.25" value="1">
+            <span id="speedValue">1x</span>
+        </div>
+    </div>
+    
+    <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+    </div>
+    
+    <div class="info">
+        <span id="pointInfo">0 / 0 点</span> | 
+        <span id="timeInfo">0.0s / 0.0s</span>
+    </div>
+    
+    <script src="./src/signature-replay.js"></script>
+    <script>
+        // 测试数据
+        const testSignatureData = [
+            { x: 100, y: 100, pressure: 1.0, timestamp: 0 },
+            { x: 110, y: 105, pressure: 1.0, timestamp: 50 },
+            { x: 120, y: 110, pressure: 1.0, timestamp: 100 },
+            { x: 130, y: 115, pressure: 1.0, timestamp: 150 },
+            { x: 140, y: 120, pressure: 1.0, timestamp: 200 },
+            { x: 150, y: 125, pressure: 1.0, timestamp: 250 },
+            { x: 160, y: 130, pressure: 1.0, timestamp: 300 },
+            { x: 170, y: 135, pressure: 1.0, timestamp: 350 },
+            { x: 180, y: 140, pressure: 1.0, timestamp: 400 },
+            { x: 190, y: 145, pressure: 1.0, timestamp: 450 },
+            { x: 200, y: 150, pressure: 1.0, timestamp: 500 },
+            { x: 210, y: 155, pressure: 1.0, timestamp: 550 },
+            { x: 220, y: 160, pressure: 1.0, timestamp: 600 },
+            { x: 230, y: 165, pressure: 1.0, timestamp: 650 },
+            { x: 240, y: 170, pressure: 1.0, timestamp: 700 },
+            { x: 250, y: 175, pressure: 1.0, timestamp: 750 },
+            { x: 260, y: 180, pressure: 1.0, timestamp: 800 },
+            { x: 270, y: 185, pressure: 1.0, timestamp: 850 },
+            { x: 280, y: 190, pressure: 1.0, timestamp: 900 },
+            { x: 290, y: 195, pressure: 1.0, timestamp: 950 },
+            { x: 300, y: 200, pressure: 1.0, timestamp: 1000 }
+        ];
+        
+        const canvas = document.getElementById('testCanvas');
+        let signatureReplay = null;
+        let isDrawing = false;
+        let signaturePoints = [];
+        let startTime = null;
+        
+        // 初始化回放
+        function initReplay() {
+            signatureReplay = new SignatureReplay({
+                canvas: canvas,
+                signatureData: signaturePoints,
+                playbackSpeed: 1,
+                onStateChange: (state) => {
+                    updateButtons();
+                },
+                onProgress: (current, total) => {
+                    updateProgress(current, total);
+                }
+            });
+            
+            // 启用控制按钮
+            updateButtons();
+        }
+        
+        // 绘制功能
+        const ctx = canvas.getContext('2d');
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1a202c';
+        
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+        
+        function startDrawing(e) {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            if (!startTime) {
+                startTime = Date.now();
+            }
+            
+            signaturePoints.push({
+                x: x,
+                y: y,
+                pressure: 1.0,
+                timestamp: Date.now() - startTime
+            });
+            
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+        
+        function draw(e) {
+            if (!isDrawing) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            signaturePoints.push({
+                x: x,
+                y: y,
+                pressure: 1.0,
+                timestamp: Date.now() - startTime
+            });
+            
+            ctx.lineTo(x, y);
+            ctx.stroke();
+        }
+        
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            ctx.closePath();
+            
+            // 更新回放数据
+            if (signatureReplay) {
+                signatureReplay.signatureData = signaturePoints;
+            }
+            
+            updateButtons();
+            updateInfo();
+        }
+        
+        // 控制按钮事件
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            signaturePoints = [];
+            startTime = null;
+            if (signatureReplay) {
+                signatureReplay.reset();
+                signatureReplay.signatureData = signaturePoints;
+            }
+            updateButtons();
+            updateInfo();
+        });
+        
+        document.getElementById('playBtn').addEventListener('click', () => {
+            if (!signatureReplay) return;
+            
+            if (signatureReplay.isPaused) {
+                signatureReplay.play();
+            } else {
+                signatureReplay.reset();
+                setTimeout(() => {
+                    signatureReplay.play();
+                }, 100);
+            }
+        });
+        
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if (!signatureReplay) return;
+            signatureReplay.pause();
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (!signatureReplay) return;
+            signatureReplay.reset();
+        });
+        
+        // 速度控制
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        speedSlider.addEventListener('input', () => {
+            const speed = parseFloat(speedSlider.value);
+            speedValue.textContent = `${speed}x`;
+            if (signatureReplay) {
+                signatureReplay.setPlaybackSpeed(speed);
+            }
+        });
+        
+        // 更新按钮状态
+        function updateButtons() {
+            if (!signatureReplay) return;
+            
+            document.getElementById('playBtn').disabled = signatureReplay.isPlaying;
+            document.getElementById('pauseBtn').disabled = !signatureReplay.isPlaying;
+            document.getElementById('resetBtn').disabled = signaturePoints.length === 0;
+        }
+        
+        // 更新进度
+        function updateProgress(current, total) {
+            if (!signatureReplay || total === 0) return;
+            
+            const progress = (current / total) * 100;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+            
+            const totalTime = signaturePoints.length > 0 ? 
+                (signaturePoints[signaturePoints.length - 1].timestamp / 1000).toFixed(1) : 0;
+            const currentTime = current < signaturePoints.length ?
+                (signaturePoints[current].timestamp / 1000).toFixed(1) : totalTime;
+            
+            document.getElementById('pointInfo').textContent = `${current} / ${total} 点`;
+            document.getElementById('timeInfo').textContent = `${currentTime}s / ${totalTime}s`;
+        }
+        
+        // 更新信息
+        function updateInfo() {
+            const totalTime = signaturePoints.length > 0 ? 
+                (signaturePoints[signaturePoints.length - 1].timestamp / 1000).toFixed(1) : 0;
+            document.getElementById('pointInfo').textContent = `${signaturePoints.length} 点`;
+            document.getElementById('timeInfo').textContent = `0.0s / ${totalTime}s`;
+        }
+        
+        // 加载测试数据按钮
+        function loadTestData() {
+            signaturePoints = [...testSignatureData];
+            if (signatureReplay) {
+                signatureReplay.signatureData = signaturePoints;
+            }
+            updateButtons();
+            updateInfo();
+            alert('测试数据已加载，可以点击播放按钮查看回放效果');
+        }
+        
+        // 页面加载完成后初始化
+        window.addEventListener('load', () => {
+            initReplay();
+            
+            // 添加加载测试数据按钮
+            const loadTestBtn = document.createElement('button');
+            loadTestBtn.textContent = '加载测试数据';
+            loadTestBtn.style.marginLeft = '10px';
+            loadTestBtn.addEventListener('click', loadTestData);
+            document.querySelector('.controls').appendChild(loadTestBtn);
+        });
+    </script>
+</body>
+</html>
