@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>动态签名验证系统 - 带回放功能</title>
+    <link rel="stylesheet" href="/src/styles/main.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .replay-controls {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+        }
+
+        .replay-controls h4 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            color: #495057;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .control-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .play-btn {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .play-btn:hover:not(:disabled) {
+            background-color: #218838;
+        }
+
+        .pause-btn {
+            background-color: #ffc107;
+            color: #212529;
+        }
+
+        .pause-btn:hover:not(:disabled) {
+            background-color: #e0a800;
+        }
+
+        .reset-btn {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .reset-btn:hover:not(:disabled) {
+            background-color: #c82333;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control label {
+            font-weight: 500;
+            color: #495057;
+        }
+
+        .speed-slider {
+            flex: 1;
+        }
+
+        .speed-value {
+            min-width: 40px;
+            text-align: center;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: #007bff;
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .signature-info {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #6c757d;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1 class="logo">
+                    <span class="logo-icon">✍️</span>
+                    签名验证系统
+                </h1>
+                <nav class="nav">
+                    <a href="#" class="nav-link active" data-page="home">首页</a>
+                    <a href="#" class="nav-link" data-page="management">签名管理</a>
+                    <a href="#" class="nav-link" data-page="settings">系统设置</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <div class="section intro">
+                <h2 class="section-title">基于模式识别的动态签名验证</h2>
+                <p class="section-desc">利用先进的模式识别技术，实现手写签名的自动化识别与真伪鉴别</p>
+            </div>
+
+            <div class="content-grid">
+                <div class="left-panel">
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">📝</span>
+                            签名输入区域
+                        </h3>
+                        <div class="canvas-container">
+                            <canvas id="signatureCanvas" width="500" height="300"></canvas>
+                            <div class="canvas-placeholder" id="canvasPlaceholder">请在上方绘制您的签名</div>
+                        </div>
+                        <div class="button-group">
+                            <button class="btn btn-primary" id="clearBtn">清除签名</button>
+                            <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
+                        </div>
+                        
+                        <!-- 回放控制区域 -->
+                        <div class="replay-controls">
+                            <h4>签名回放控制</h4>
+                            <div class="control-buttons">
+                                <button class="control-btn play-btn" id="playBtn" disabled>播放</button>
+                                <button class="control-btn pause-btn" id="pauseBtn" disabled>暂停</button>
+                                <button class="control-btn reset-btn" id="resetBtn" disabled>重置</button>
+                            </div>
+                            <div class="speed-control">
+                                <label for="speedSlider">回放速度:</label>
+                                <input type="range" id="speedSlider" class="speed-slider" min="0.25" max="4" step="0.25" value="1">
+                                <span class="speed-value" id="speedValue">1x</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <div class="signature-info">
+                                <span id="pointInfo">0 / 0 点</span> | 
+                                <span id="timeInfo">0.0s / 0.0s</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">⚙️</span>
+                            验证参数
+                        </h3>
+                        <div class="form-group">
+                            <label for="threshold">匹配阈值:</label>
+                            <input type="range" id="threshold" min="0" max="100" value="85">
+                            <span class="range-value" id="thresholdValue">85%</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="mode">验证模式:</label>
+                            <select id="mode">
+                                <option value="dynamic">动态模式</option>
+                                <option value="static">静态模式</option>
+                                <option value="hybrid">混合模式</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="right-panel">
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">📊</span>
+                            验证结果
+                        </h3>
+                        <div class="result-area" id="resultArea">
+                            <div class="result-placeholder">等待验证...</div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">🔍</span>
+                            识别特征
+                        </h3>
+                        <div class="features" id="features">
+                            <div class="feature-item">
+                                <span class="feature-label">笔画速度:</span>
+                                <span class="feature-value" id="strokeSpeed">-</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-label">笔画压力:</span>
+                                <span class="feature-value" id="strokePressure">-</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-label">笔画顺序:</span>
+                                <span class="feature-value" id="strokeOrder">-</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-label">签名时长:</span>
+                                <span class="feature-value" id="signDuration">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">📋</span>
+                            最近验证记录
+                        </h3>
+                        <div class="records">
+                            <div class="record-item">
+                                <span class="record-time">2025-12-23 14:30</span>
+                                <span class="record-result success">通过</span>
+                            </div>
+                            <div class="record-item">
+                                <span class="record-time">2025-12-23 14:25</span>
+                                <span class="record-result failed">未通过</span>
+                            </div>
+                            <div class="record-item">
+                                <span class="record-time">2025-12-23 14:20</span>
+                                <span class="record-result success">通过</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <p>© 2025 动态签名验证系统 | 基于模式识别技术</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 导入签名回放类
+        document.addEventListener('DOMContentLoaded', () => {
+            const script = document.createElement('script');
+            script.src = './src/signature-replay.js';
+            document.head.appendChild(script);
+        });
+
+        // Toast 通知系统
+        function showToast(message, type = 'info', title = '') {
+            const toastIcons = {
+                info: 'ℹ️',
+                success: '✅',
+                warning: '⚠️',
+                error: '❌'
+            };
+
+            const toastTitles = {
+                info: '提示',
+                success: '成功',
+                warning: '警告',
+                error: '错误'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `
+                <span class="toast-icon">${toastIcons[type]}</span>
+                <div class="toast-content">
+                    <div class="toast-title">${title || toastTitles[type]}</div>
+                    <div class="toast-message">${message}</div>
+                </div>
+                <button class="toast-close" onclick="this.parentElement.remove()">×</button>
+            `;
+
+            document.body.appendChild(toast);
+
+            // 自动关闭
+            setTimeout(() => {
+                toast.classList.add('hiding');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // 导航链接处理
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                const page = e.currentTarget.dataset.page;
+                if (page !== 'home') {
+                    e.preventDefault();
+                    const pageNames = {
+                        'management': '签名管理',
+                        'history': '历史记录',
+                        'settings': '系统设置'
+                    };
+                    showToast(`"${pageNames[page]}"功能正在开发中，敬请期待！`, 'info', '功能提示');
+                }
+            });
+        });
+
+        // 签名绘制功能
+        const canvas = document.getElementById('signatureCanvas');
+        const ctx = canvas.getContext('2d');
+        const placeholder = document.getElementById('canvasPlaceholder');
+        let isDrawing = false;
+        let startTime = null;
+        let strokeCount = 0;
+        let totalDistance = 0;
+        let lastPoint = null;
+        let signaturePoints = []; // 存储签名点数据
+
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1a202c';
+
+        // 鼠标事件
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        // 触摸事件
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            startDrawing(e);
+        });
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            draw(e);
+        });
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            stopDrawing();
+        });
+
+        function getCoordinates(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const coords = getCoordinates(e);
+
+            if (!startTime) {
+                startTime = Date.now();
+            }
+
+            strokeCount++;
+            lastPoint = coords;
+
+            ctx.beginPath();
+            ctx.moveTo(coords.x, coords.y);
+            placeholder.style.display = 'none';
+
+            // 记录签名点
+            const timestamp = Date.now() - startTime;
+            signaturePoints.push({
+                x: coords.x,
+                y: coords.y,
+                pressure: 1.0, // 默认压力值
+                timestamp: timestamp
+            });
+
+            updateFeatures();
+            updateReplayControls();
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+
+            const coords = getCoordinates(e);
+
+            // 计算距离
+            if (lastPoint) {
+                const dx = coords.x - lastPoint.x;
+                const dy = coords.y - lastPoint.y;
+                totalDistance += Math.sqrt(dx * dx + dy * dy);
+            }
+
+            ctx.lineTo(coords.x, coords.y);
+            ctx.stroke();
+
+            lastPoint = coords;
+
+            // 记录签名点
+            const timestamp = Date.now() - startTime;
+            signaturePoints.push({
+                x: coords.x,
+                y: coords.y,
+                pressure: 1.0, // 默认压力值
+                timestamp: timestamp
+            });
+
+            updateFeatures();
+        }
+
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            ctx.closePath();
+            lastPoint = null;
+            updateReplayControls();
+        }
+
+        function updateFeatures() {
+            const duration = startTime ? ((Date.now() - startTime) / 1000).toFixed(2) : 0;
+            const speed = duration > 0 ? (totalDistance / duration).toFixed(1) : 0;
+            const pressure = (Math.random() * 30 + 70).toFixed(1); // 模拟压力值
+
+            document.getElementById('strokeSpeed').textContent = `${speed} px/s`;
+            document.getElementById('strokePressure').textContent = `${pressure}%`;
+            document.getElementById('strokeOrder').textContent = strokeCount;
+            document.getElementById('signDuration').textContent = `${duration}s`;
+        }
+
+        function resetFeatures() {
+            document.getElementById('strokeSpeed').textContent = '-';
+            document.getElementById('strokePressure').textContent = '-';
+            document.getElementById('strokeOrder').textContent = '-';
+            document.getElementById('signDuration').textContent = '-';
+        }
+
+        // 更新回放控制状态
+        function updateReplayControls() {
+            const hasSignature = signaturePoints.length > 0;
+            document.getElementById('playBtn').disabled = !hasSignature;
+            document.getElementById('resetBtn').disabled = !hasSignature;
+            
+            // 更新签名信息
+            const totalTime = signaturePoints.length > 0 ? 
+                (signaturePoints[signaturePoints.length - 1].timestamp / 1000).toFixed(1) : 0;
+            document.getElementById('pointInfo').textContent = `${signaturePoints.length} 点`;
+            document.getElementById('timeInfo').textContent = `0.0s / ${totalTime}s`;
+            
+            // 更新回放对象的数据
+            if (signatureReplay) {
+                signatureReplay.signatureData = signaturePoints;
+            }
+        }
+
+        // 初始化回放类
+        let signatureReplay = null;
+        
+        // 等待签名回放类加载完成
+        function initReplay() {
+            if (typeof SignatureReplay !== 'undefined') {
+                signatureReplay = new SignatureReplay({
+                    canvas: canvas,
+                    signatureData: signaturePoints,
+                    playbackSpeed: 1,
+                    onStateChange: (state) => {
+                        updateReplayButtons();
+                    },
+                    onProgress: (current, total) => {
+                        updateProgress(current, total);
+                    }
+                });
+            } else {
+                setTimeout(initReplay, 100);
+            }
+        }
+        
+        // 初始化回放
+        initReplay();
+
+        // 回放控制事件
+        document.getElementById('playBtn').addEventListener('click', () => {
+            if (!signatureReplay) return;
+            
+            if (signatureReplay.isPaused) {
+                signatureReplay.play();
+            } else {
+                // 重新开始回放
+                signatureReplay.reset();
+                setTimeout(() => {
+                    signatureReplay.play();
+                }, 100);
+            }
+        });
+
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if (!signatureReplay) return;
+            signatureReplay.pause();
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (!signatureReplay) return;
+            signatureReplay.reset();
+        });
+
+        // 速度控制
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        speedSlider.addEventListener('input', () => {
+            const speed = parseFloat(speedSlider.value);
+            speedValue.textContent = `${speed}x`;
+            if (signatureReplay) {
+                signatureReplay.setPlaybackSpeed(speed);
+            }
+        });
+
+        // 更新回放按钮状态
+        function updateReplayButtons() {
+            if (!signatureReplay) return;
+            
+            document.getElementById('playBtn').disabled = signatureReplay.isPlaying;
+            document.getElementById('pauseBtn').disabled = !signatureReplay.isPlaying;
+        }
+
+        // 更新进度条和信息
+        function updateProgress(currentIndex, totalPoints) {
+            if (!signatureReplay || totalPoints === 0) return;
+            
+            const progress = (currentIndex / totalPoints) * 100;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+            
+            const totalTime = signaturePoints.length > 0 ? 
+                (signaturePoints[signaturePoints.length - 1].timestamp / 1000).toFixed(1) : 0;
+            const currentTime = currentIndex < signaturePoints.length ?
+                (signaturePoints[currentIndex].timestamp / 1000).toFixed(1) : totalTime;
+            
+            document.getElementById('pointInfo').textContent = 
+                `${currentIndex} / ${totalPoints} 点`;
+            document.getElementById('timeInfo').textContent = 
+                `${currentTime}s / ${totalTime}s`;
+        }
+
+        // 监听回放状态变化
+        // 状态变化现在通过回调函数处理，不需要轮询
+
+        // 清除签名
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            placeholder.style.display = 'block';
+            startTime = null;
+            strokeCount = 0;
+            totalDistance = 0;
+            lastPoint = null;
+            signaturePoints = [];
+            resetFeatures();
+            updateReplayControls();
+            if (signatureReplay) {
+                signatureReplay.reset();
+                // 更新回放对象的数据
+                signatureReplay.signatureData = signaturePoints;
+            }
+            showToast('签名已清除', 'success');
+        });
+
+        // 验证签名
+        document.getElementById('verifyBtn').addEventListener('click', () => {
+            // 检查是否有签名
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const hasSignature = imageData.data.some((channel, index) => {
+                return index % 4 === 3 && channel !== 0; // 检查alpha通道
+            });
+
+            if (!hasSignature) {
+                showToast('请先绘制签名后再进行验证', 'warning', '验证失败');
+                return;
+            }
+
+            const resultArea = document.getElementById('resultArea');
+            const threshold = document.getElementById('threshold').value;
+            const mode = document.getElementById('mode').value;
+
+            // 模拟验证过程
+            resultArea.innerHTML = '<div class="result-placeholder">正在验证中...</div>';
+
+            setTimeout(() => {
+                const matchScore = Math.floor(Math.random() * 25 + 70);
+                const result = matchScore >= threshold ? 'success' : 'failed';
+                const message = result === 'success' ? '签名验证通过！' : '签名验证未通过！';
+
+                resultArea.innerHTML = `
+                    <div class="result ${result}">
+                        <div class="result-icon">${result === 'success' ? '✅' : '❌'}</div>
+                        <div class="result-text">${message}</div>
+                        <div class="result-score">匹配度: ${matchScore}% (阈值: ${threshold}%)</div>
+                        <div class="result-score">验证模式: ${getModeText(mode)}</div>
+                    </div>
+                `;
+
+                showToast(message, result === 'success' ? 'success' : 'error', '验证完成');
+            }, 1000);
+        });
+
+        function getModeText(mode) {
+            const modes = {
+                'dynamic': '动态模式',
+                'static': '静态模式',
+                'hybrid': '混合模式'
+            };
+            return modes[mode] || mode;
+        }
+
+        // 阈值滑块
+        const threshold = document.getElementById('threshold');
+        const thresholdValue = document.getElementById('thresholdValue');
+        threshold.addEventListener('input', () => {
+            thresholdValue.textContent = `${threshold.value}%`;
+        });
+
+        // 验证模式改变提示
+        document.getElementById('mode').addEventListener('change', (e) => {
+            const modeText = getModeText(e.target.value);
+            showToast(`已切换到${modeText}`, 'info', '模式切换');
+        });
+
+        // 页面加载完成提示
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                showToast('欢迎使用动态签名验证系统！现在支持签名回放功能。', 'success', '欢迎');
+            }, 500);
+        });
+    </script>
+</body>
+
+</html>
