@@ -49,6 +49,31 @@
                         <div class="button-group">
                             <button class="btn btn-primary" id="clearBtn">清除签名</button>
                             <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
+                            <button class="btn btn-secondary" id="saveSignatureBtn">保存签名</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">▶️</span>
+                            签名回放
+                        </h3>
+                        <div class="canvas-container">
+                            <canvas id="replayCanvas" width="500" height="300"></canvas>
+                            <div class="replay-progress" id="replayProgress">
+                                <div class="progress-bar" id="progressBar"></div>
+                            </div>
+                        </div>
+                        <div class="replay-controls">
+                            <button class="btn btn-primary" id="playBtn">▶️ 播放</button>
+                            <button class="btn btn-secondary" id="pauseBtn">⏸️ 暂停</button>
+                            <button class="btn btn-secondary" id="resetBtn">🔄 重置</button>
+                            <div class="speed-control">
+                                <label for="speedRange">倍速:</label>
+                                <input type="range" id="speedRange" min="0.5" max="3" step="0.5" value="1">
+                                <span id="speedValue">1x</span>
+                            </div>
+                            <button class="btn btn-secondary" id="loadSavedBtn">加载已保存</button>
                         </div>
                     </div>
 
@@ -204,6 +229,8 @@
         let strokeCount = 0;
         let totalDistance = 0;
         let lastPoint = null;
+        let signaturePoints = [];
+        let signatureStartTime = null;
 
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
@@ -250,10 +277,20 @@
 
             if (!startTime) {
                 startTime = Date.now();
+                signatureStartTime = Date.now();
+                signaturePoints = [];
             }
 
             strokeCount++;
             lastPoint = coords;
+
+            const point = {
+                x: coords.x,
+                y: coords.y,
+                pressure: Math.random() * 0.5 + 0.3,
+                timestamp: Date.now() - signatureStartTime
+            };
+            signaturePoints.push(point);
 
             ctx.beginPath();
             ctx.moveTo(coords.x, coords.y);
@@ -267,12 +304,19 @@
 
             const coords = getCoordinates(e);
 
-            // 计算距离
             if (lastPoint) {
                 const dx = coords.x - lastPoint.x;
                 const dy = coords.y - lastPoint.y;
                 totalDistance += Math.sqrt(dx * dx + dy * dy);
             }
+
+            const point = {
+                x: coords.x,
+                y: coords.y,
+                pressure: Math.random() * 0.5 + 0.3,
+                timestamp: Date.now() - signatureStartTime
+            };
+            signaturePoints.push(point);
 
             ctx.lineTo(coords.x, coords.y);
             ctx.stroke();
@@ -311,6 +355,8 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             placeholder.style.display = 'block';
             startTime = null;
+            signatureStartTime = null;
+            signaturePoints = [];
             strokeCount = 0;
             totalDistance = 0;
             lastPoint = null;
@@ -376,6 +422,149 @@
         document.getElementById('mode').addEventListener('change', (e) => {
             const modeText = getModeText(e.target.value);
             showToast(`已切换到${modeText}`, 'info', '模式切换');
+        });
+
+        document.getElementById('saveSignatureBtn').addEventListener('click', () => {
+            if (signaturePoints.length === 0) {
+                showToast('请先绘制签名后再保存', 'warning', '保存失败');
+                return;
+            }
+            localStorage.setItem('savedSignature', JSON.stringify(signaturePoints));
+            showToast(`签名已保存！共${signaturePoints.length}个点`, 'success', '保存成功');
+        });
+
+        let currentReplayData = null;
+        let replayAnimationId = null;
+        let replayIsPlaying = false;
+        let replayCurrentIndex = 0;
+        let replayStartTime = 0;
+        let replaySpeed = 1;
+        const replayCanvas = document.getElementById('replayCanvas');
+        const replayCtx = replayCanvas.getContext('2d');
+
+        replayCtx.lineCap = 'round';
+        replayCtx.lineJoin = 'round';
+        replayCtx.strokeStyle = '#1a202c';
+
+        function clearReplayCanvas() {
+            replayCtx.clearRect(0, 0, replayCanvas.width, replayCanvas.height);
+        }
+
+        function drawReplayPoint(ctx, point, prevPoint) {
+            if (!prevPoint) {
+                ctx.beginPath();
+                ctx.moveTo(point.x, point.y);
+                return;
+            }
+            const pressure = point.pressure !== undefined ? point.pressure : 0.5;
+            ctx.lineWidth = 1 + pressure * 4;
+            ctx.lineTo(point.x, point.y);
+            ctx.stroke();
+        }
+
+        function drawReplayToIndex(targetIndex, data) {
+            if (!data || data.length === 0) return;
+            clearReplayCanvas();
+            replayCtx.beginPath();
+            let prevPoint = null;
+            for (let i = 0; i <= targetIndex && i < data.length; i++) {
+                const point = data[i];
+                drawReplayPoint(replayCtx, point, prevPoint);
+                prevPoint = point;
+            }
+            replayCtx.closePath();
+        }
+
+        function replayAnimate(timestamp, data) {
+            if (!replayIsPlaying || !data) return;
+
+            if (replayStartTime === 0) {
+                replayStartTime = timestamp;
+            }
+
+            const elapsed = (timestamp - replayStartTime) * replaySpeed;
+            const firstTimestamp = data[0].timestamp;
+            const totalDuration = data[data.length - 1].timestamp - firstTimestamp;
+
+            while (replayCurrentIndex < data.length) {
+                const currentPoint = data[replayCurrentIndex];
+                const pointElapsed = currentPoint.timestamp - firstTimestamp;
+                if (pointElapsed <= elapsed) {
+                    replayCurrentIndex++;
+                } else {
+                    break;
+                }
+            }
+
+            drawReplayToIndex(replayCurrentIndex - 1, data);
+            const progress = replayCurrentIndex / data.length;
+            document.getElementById('progressBar').style.width = `${progress * 100}%`;
+
+            if (replayCurrentIndex >= data.length) {
+                replayIsPlaying = false;
+                replayAnimationId = null;
+                showToast('回放完成！', 'success', '提示');
+                return;
+            }
+
+            replayAnimationId = requestAnimationFrame((ts) => replayAnimate(ts, data));
+        }
+
+        document.getElementById('playBtn').addEventListener('click', () => {
+            if (!currentReplayData || currentReplayData.length === 0) {
+                showToast('请先加载或保存签名数据', 'warning', '无法播放');
+                return;
+            }
+            if (replayCurrentIndex >= currentReplayData.length) {
+                replayCurrentIndex = 0;
+            }
+            replayIsPlaying = true;
+            replayStartTime = 0;
+            replayAnimationId = requestAnimationFrame((ts) => replayAnimate(ts, currentReplayData));
+        });
+
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            replayIsPlaying = false;
+            if (replayAnimationId) {
+                cancelAnimationFrame(replayAnimationId);
+                replayAnimationId = null;
+            }
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            replayIsPlaying = false;
+            if (replayAnimationId) {
+                cancelAnimationFrame(replayAnimationId);
+                replayAnimationId = null;
+            }
+            replayCurrentIndex = 0;
+            replayStartTime = 0;
+            clearReplayCanvas();
+            document.getElementById('progressBar').style.width = '0%';
+        });
+
+        document.getElementById('speedRange').addEventListener('input', (e) => {
+            replaySpeed = parseFloat(e.target.value);
+            document.getElementById('speedValue').textContent = `${replaySpeed}x`;
+        });
+
+        document.getElementById('loadSavedBtn').addEventListener('click', () => {
+            const saved = localStorage.getItem('savedSignature');
+            if (saved) {
+                currentReplayData = JSON.parse(saved);
+                replayCurrentIndex = 0;
+                clearReplayCanvas();
+                document.getElementById('progressBar').style.width = '0%';
+                showToast(`已加载保存的签名数据！共${currentReplayData.length}个点`, 'success', '加载成功');
+            } else if (signaturePoints.length > 0) {
+                currentReplayData = [...signaturePoints];
+                replayCurrentIndex = 0;
+                clearReplayCanvas();
+                document.getElementById('progressBar').style.width = '0%';
+                showToast(`已加载当前签名数据！共${signaturePoints.length}个点`, 'success', '加载成功');
+            } else {
+                showToast('没有保存的签名数据，请先绘制并保存签名', 'warning', '无数据');
+            }
         });
 
         // 页面加载完成提示
