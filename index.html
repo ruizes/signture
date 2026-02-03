@@ -20,7 +20,8 @@
                     签名验证系统
                 </h1>
                 <nav class="nav">
-                    <a href="#" class="nav-link active" data-page="home">首页</a>
+                    <a href="index.html" class="nav-link active" data-page="home">首页</a>
+                    <a href="replay-demo.html" class="nav-link" data-page="replay">签名回放</a>
                     <a href="#" class="nav-link" data-page="management">签名管理</a>
                     <a href="#" class="nav-link" data-page="settings">系统设置</a>
                 </nav>
@@ -48,6 +49,7 @@
                         </div>
                         <div class="button-group">
                             <button class="btn btn-primary" id="clearBtn">清除签名</button>
+                            <button class="btn btn-secondary" id="replayBtn">🎬 回放签名</button>
                             <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
                         </div>
                     </div>
@@ -204,6 +206,7 @@
         let strokeCount = 0;
         let totalDistance = 0;
         let lastPoint = null;
+        let signaturePoints = []; // 存储签名点数据
 
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
@@ -247,9 +250,10 @@
         function startDrawing(e) {
             isDrawing = true;
             const coords = getCoordinates(e);
+            const currentTime = Date.now();
 
             if (!startTime) {
-                startTime = Date.now();
+                startTime = currentTime;
             }
 
             strokeCount++;
@@ -259,6 +263,14 @@
             ctx.moveTo(coords.x, coords.y);
             placeholder.style.display = 'none';
 
+            // 记录起点
+            signaturePoints.push({
+                x: coords.x,
+                y: coords.y,
+                pressure: 0.5 + Math.random() * 0.3,
+                timestamp: currentTime
+            });
+
             updateFeatures();
         }
 
@@ -266,6 +278,7 @@
             if (!isDrawing) return;
 
             const coords = getCoordinates(e);
+            const currentTime = Date.now();
 
             // 计算距离
             if (lastPoint) {
@@ -276,6 +289,14 @@
 
             ctx.lineTo(coords.x, coords.y);
             ctx.stroke();
+
+            // 记录绘制点
+            signaturePoints.push({
+                x: coords.x,
+                y: coords.y,
+                pressure: 0.5 + Math.random() * 0.3,
+                timestamp: currentTime
+            });
 
             lastPoint = coords;
             updateFeatures();
@@ -314,8 +335,22 @@
             strokeCount = 0;
             totalDistance = 0;
             lastPoint = null;
+            signaturePoints = []; // 清除记录的点
             resetFeatures();
             showToast('签名已清除', 'success');
+        });
+
+        // 回放签名
+        document.getElementById('replayBtn').addEventListener('click', () => {
+            if (signaturePoints.length === 0) {
+                showToast('请先绘制签名后再进行回放', 'warning', '回放失败');
+                return;
+            }
+
+            // 将签名数据存储到 localStorage
+            localStorage.setItem('signatureReplayData', JSON.stringify(signaturePoints));
+            // 跳转到回放页面
+            window.location.href = 'replay-demo.html';
         });
 
         // 验证签名
