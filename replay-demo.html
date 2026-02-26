@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>签名回放演示 - useSignatureReplay</title>
+    <link rel="stylesheet" href="/src/styles/main.css">
+    <style>
+        /* 回放控制面板样式 */
+        .replay-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 12px;
+            margin-top: 16px;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .control-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .control-btn.play {
+            background: #48bb78;
+            color: white;
+        }
+
+        .control-btn.play:hover:not(:disabled) {
+            background: #38a169;
+        }
+
+        .control-btn.pause {
+            background: #ed8936;
+            color: white;
+        }
+
+        .control-btn.pause:hover:not(:disabled) {
+            background: #dd6b20;
+        }
+
+        .control-btn.reset {
+            background: #718096;
+            color: white;
+        }
+
+        .control-btn.reset:hover:not(:disabled) {
+            background: #4a5568;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .speed-control label {
+            font-size: 14px;
+            color: #4a5568;
+            font-weight: 500;
+        }
+
+        .speed-slider {
+            width: 120px;
+            cursor: pointer;
+        }
+
+        .speed-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #2d3748;
+            min-width: 50px;
+        }
+
+        .progress-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .progress-bar-wrapper {
+            position: relative;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4299e1, #667eea);
+            border-radius: 4px;
+            transition: width 0.1s linear;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #718096;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-badge.idle {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .status-badge.playing {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .status-badge.paused {
+            background: #feebc8;
+            color: #744210;
+        }
+
+        .status-badge.completed {
+            background: #bee3f8;
+            color: #2a4365;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-badge.playing .status-indicator {
+            background: #48bb78;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .demo-section {
+            margin-top: 24px;
+        }
+
+        .demo-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .demo-tab {
+            padding: 10px 20px;
+            border: 1px solid #e2e8f0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .demo-tab:hover {
+            background: #f7fafc;
+        }
+
+        .demo-tab.active {
+            background: #4299e1;
+            color: white;
+            border-color: #4299e1;
+        }
+
+        .info-panel {
+            background: #ebf8ff;
+            border-left: 4px solid #4299e1;
+            padding: 16px;
+            border-radius: 0 8px 8px 0;
+            margin-top: 16px;
+        }
+
+        .info-panel h4 {
+            margin: 0 0 8px 0;
+            color: #2b6cb0;
+            font-size: 14px;
+        }
+
+        .info-panel p {
+            margin: 0;
+            color: #4a5568;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .stat-item {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #718096;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1 class="logo">
+                    <span class="logo-icon">🎬</span>
+                    签名回放演示
+                </h1>
+                <nav class="nav">
+                    <a href="index.html" class="nav-link">返回首页</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <div class="section intro">
+                <h2 class="section-title">useSignatureReplay Hook 演示</h2>
+                <p class="section-desc">体验真实时间维度的签名回放功能，支持倍速控制、播放/暂停/重置操作</p>
+            </div>
+
+            <div class="content-grid">
+                <div class="left-panel">
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">🎨</span>
+                            回放画布
+                        </h3>
+                        <div class="canvas-container">
+                            <canvas id="replayCanvas" width="500" height="300"></canvas>
+                        </div>
+
+                        <!-- 回放控制面板 -->
+                        <div class="replay-controls">
+                            <div class="control-buttons">
+                                <button class="control-btn play" id="playBtn">
+                                    <span>▶️</span> 播放
+                                </button>
+                                <button class="control-btn pause" id="pauseBtn" disabled>
+                                    <span>⏸️</span> 暂停
+                                </button>
+                                <button class="control-btn reset" id="resetBtn">
+                                    <span>🔄</span> 重置
+                                </button>
+                                <div class="speed-control">
+                                    <label>播放速度:</label>
+                                    <input type="range" class="speed-slider" id="speedSlider" min="0.5" max="5" step="0.5" value="1">
+                                    <span class="speed-value" id="speedValue">1.0x</span>
+                                </div>
+                            </div>
+
+                            <div class="progress-container">
+                                <div class="progress-bar-wrapper" id="progressBarWrapper">
+                                    <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+                                </div>
+                                <div class="progress-info">
+                                    <span id="currentTime">0.0s</span>
+                                    <span id="statusBadge" class="status-badge idle">
+                                        <span class="status-indicator"></span>
+                                        就绪
+                                    </span>
+                                    <span id="totalTime">0.0s</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">📊</span>
+                            签名统计
+                        </h3>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-value" id="statStrokes">0</div>
+                                <div class="stat-label">笔画数</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="statPoints">0</div>
+                                <div class="stat-label">总点数</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="statDuration">0s</div>
+                                <div class="stat-label">签名时长</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="statSpeed">0</div>
+                                <div class="stat-label">平均速度</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="right-panel">
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">📝</span>
+                            选择示例签名
+                        </h3>
+                        <div class="demo-tabs">
+                            <button class="demo-tab active" data-demo="simple">简单签名</button>
+                            <button class="demo-tab" data-demo="complex">复杂签名</button>
+                            <button class="demo-tab" data-demo="cursive">连笔签名</button>
+                        </div>
+
+                        <div class="info-panel">
+                            <h4>当前示例: <span id="demoName">简单签名</span></h4>
+                            <p id="demoDesc">包含 2 个笔画的基础签名示例，适合测试基本回放功能。</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">📖</span>
+                            使用说明
+                        </h3>
+                        <div style="font-size: 14px; line-height: 1.8; color: #4a5568;">
+                            <p><strong>功能特性：</strong></p>
+                            <ul style="margin: 12px 0; padding-left: 20px;">
+                                <li>真实时间维度回放，还原签名过程</li>
+                                <li>支持 0.5x - 5x 倍速调节</li>
+                                <li>播放/暂停/重置完整控制</li>
+                                <li>点击进度条可跳转到任意位置</li>
+                                <li>根据压力值动态调整线条粗细</li>
+                            </ul>
+                            <p><strong>Hook API：</strong></p>
+                            <code style="display: block; background: #f7fafc; padding: 12px; border-radius: 6px; margin-top: 8px; font-size: 12px;">
+                                const replay = useSignatureReplay(canvas, options);<br><br>
+                                replay.load(strokes);  // 加载签名数据<br>
+                                replay.play();         // 开始回放<br>
+                                replay.pause();        // 暂停回放<br>
+                                replay.reset();        // 重置画布<br>
+                                replay.setSpeed(2);    // 设置倍速<br>
+                                replay.seek(0.5);      // 跳转到50%
+                            </code>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <p>© 2025 动态签名验证系统 | useSignatureReplay Hook 演示</p>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { useSignatureReplay } from './src/hooks/useSignatureReplay.js';
+
+        // 获取 DOM 元素
+        const canvas = document.getElementById('replayCanvas');
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        const progressBar = document.getElementById('progressBar');
+        const progressBarWrapper = document.getElementById('progressBarWrapper');
+        const currentTimeEl = document.getElementById('currentTime');
+        const totalTimeEl = document.getElementById('totalTime');
+        const statusBadge = document.getElementById('statusBadge');
+        const demoTabs = document.querySelectorAll('.demo-tab');
+        const demoName = document.getElementById('demoName');
+        const demoDesc = document.getElementById('demoDesc');
+
+        // 统计元素
+        const statStrokes = document.getElementById('statStrokes');
+        const statPoints = document.getElementById('statPoints');
+        const statDuration = document.getElementById('statDuration');
+        const statSpeed = document.getElementById('statSpeed');
+
+        // 创建回放实例
+        const replay = useSignatureReplay(canvas, {
+            defaultSpeed: 1,
+            strokeColor: '#1a202c',
+            baseLineWidth: 3
+        });
+
+        // 状态文本映射
+        const statusTextMap = {
+            idle: { text: '就绪', class: 'idle' },
+            playing: { text: '播放中', class: 'playing' },
+            paused: { text: '已暂停', class: 'paused' },
+            completed: { text: '已完成', class: 'completed' }
+        };
+
+        // 更新状态显示
+        function updateStatus(status) {
+            const { text, class: className } = statusTextMap[status];
+            statusBadge.className = `status-badge ${className}`;
+            statusBadge.innerHTML = `
+                <span class="status-indicator"></span>
+                ${text}
+            `;
+
+            // 更新按钮状态
+            playBtn.disabled = status === 'playing';
+            pauseBtn.disabled = status !== 'playing';
+        }
+
+        // 更新进度显示
+        function updateProgress(progress) {
+            const percentage = Math.round(progress * 100);
+            progressBar.style.width = `${percentage}%`;
+
+            const totalDuration = replay.getTotalDuration();
+            const currentDuration = totalDuration * progress;
+
+            currentTimeEl.textContent = `${(currentDuration / 1000).toFixed(1)}s`;
+            totalTimeEl.textContent = `${(totalDuration / 1000).toFixed(1)}s`;
+        }
+
+        // 注册回调
+        replay.onStatusChange(updateStatus);
+        replay.onProgress(updateProgress);
+        replay.onComplete(() => {
+            showToast('回放完成！', 'success');
+        });
+
+        // 按钮事件
+        playBtn.addEventListener('click', () => replay.play());
+        pauseBtn.addEventListener('click', () => replay.pause());
+        resetBtn.addEventListener('click', () => replay.reset());
+
+        // 速度控制
+        speedSlider.addEventListener('input', (e) => {
+            const speed = parseFloat(e.target.value);
+            replay.setSpeed(speed);
+            speedValue.textContent = `${speed.toFixed(1)}x`;
+        });
+
+        // 进度条点击跳转
+        progressBarWrapper.addEventListener('click', (e) => {
+            const rect = progressBarWrapper.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const progress = x / rect.width;
+            replay.seek(progress);
+        });
+
+        // 示例签名数据生成器
+        function generateSimpleSignature() {
+            const baseTime = Date.now();
+            const strokes = [];
+
+            // 第一个笔画：横线
+            const stroke1 = { points: [] };
+            for (let i = 0; i <= 50; i++) {
+                stroke1.points.push({
+                    x: 100 + i * 4,
+                    y: 150,
+                    pressure: 0.5 + Math.sin(i / 10) * 0.3,
+                    timestamp: baseTime + i * 20
+                });
+            }
+            strokes.push(stroke1);
+
+            // 第二个笔画：竖线
+            const stroke2 = { points: [] };
+            for (let i = 0; i <= 40; i++) {
+                stroke2.points.push({
+                    x: 200,
+                    y: 100 + i * 3,
+                    pressure: 0.6 + Math.cos(i / 8) * 0.2,
+                    timestamp: baseTime + 1200 + i * 25
+                });
+            }
+            strokes.push(stroke2);
+
+            return strokes;
+        }
+
+        function generateComplexSignature() {
+            const baseTime = Date.now();
+            const strokes = [];
+            const centerX = 250;
+            const centerY = 150;
+
+            // 生成多个笔画模拟复杂签名
+            for (let s = 0; s < 5; s++) {
+                const stroke = { points: [] };
+                const pointsCount = 30 + Math.random() * 30;
+                const startX = centerX + (Math.random() - 0.5) * 200;
+                const startY = centerY + (Math.random() - 0.5) * 100;
+
+                for (let i = 0; i <= pointsCount; i++) {
+                    const t = i / pointsCount;
+                    stroke.points.push({
+                        x: startX + Math.sin(t * Math.PI * 2 + s) * (50 + s * 20),
+                        y: startY + Math.cos(t * Math.PI * 3) * (30 + s * 10),
+                        pressure: 0.4 + Math.random() * 0.4,
+                        timestamp: baseTime + s * 800 + i * 15
+                    });
+                }
+                strokes.push(stroke);
+            }
+
+            return strokes;
+        }
+
+        function generateCursiveSignature() {
+            const baseTime = Date.now();
+            const strokes = [];
+
+            // 模拟连笔签名 - 连续曲线
+            const stroke = { points: [] };
+            const pointsCount = 200;
+
+            for (let i = 0; i <= pointsCount; i++) {
+                const t = i / pointsCount;
+                // 使用贝塞尔曲线模拟连笔
+                const x = 100 + t * 300 + Math.sin(t * Math.PI * 4) * 30;
+                const y = 150 + Math.sin(t * Math.PI * 6) * 50 + Math.cos(t * Math.PI * 2) * 20;
+
+                stroke.points.push({
+                    x: x,
+                    y: y,
+                    pressure: 0.5 + Math.sin(t * Math.PI) * 0.3,
+                    timestamp: baseTime + i * 10
+                });
+            }
+            strokes.push(stroke);
+
+            return strokes;
+        }
+
+        // 更新统计信息
+        function updateStats(strokes) {
+            const totalPoints = strokes.reduce((sum, s) => sum + s.points.length, 0);
+            const totalDuration = replay.getTotalDuration();
+
+            // 计算平均速度
+            let totalDistance = 0;
+            for (const stroke of strokes) {
+                for (let i = 1; i < stroke.points.length; i++) {
+                    const dx = stroke.points[i].x - stroke.points[i - 1].x;
+                    const dy = stroke.points[i].y - stroke.points[i - 1].y;
+                    totalDistance += Math.sqrt(dx * dx + dy * dy);
+                }
+            }
+            const avgSpeed = totalDuration > 0 ? (totalDistance / (totalDuration / 1000)).toFixed(0) : 0;
+
+            statStrokes.textContent = strokes.length;
+            statPoints.textContent = totalPoints;
+            statDuration.textContent = `${(totalDuration / 1000).toFixed(1)}s`;
+            statSpeed.textContent = `${avgSpeed}px/s`;
+        }
+
+        // 加载示例
+        function loadDemo(type) {
+            let strokes;
+            let name;
+            let desc;
+
+            switch (type) {
+                case 'simple':
+                    strokes = generateSimpleSignature();
+                    name = '简单签名';
+                    desc = '包含 2 个笔画的基础签名示例，适合测试基本回放功能。';
+                    break;
+                case 'complex':
+                    strokes = generateComplexSignature();
+                    name = '复杂签名';
+                    desc = '包含 5 个笔画的复杂签名，模拟真实签名场景。';
+                    break;
+                case 'cursive':
+                    strokes = generateCursiveSignature();
+                    name = '连笔签名';
+                    desc = '单笔画连笔签名，测试连续绘制效果。';
+                    break;
+            }
+
+            demoName.textContent = name;
+            demoDesc.textContent = desc;
+
+            replay.load(strokes);
+            updateStats(strokes);
+            updateProgress(0);
+            updateStatus('idle');
+
+            // 更新总时长显示
+            totalTimeEl.textContent = `${(replay.getTotalDuration() / 1000).toFixed(1)}s`;
+        }
+
+        // 示例切换
+        demoTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                demoTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                loadDemo(tab.dataset.demo);
+            });
+        });
+
+        // Toast 通知
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 12px 20px;
+                background: ${type === 'success' ? '#48bb78' : '#4299e1'};
+                color: white;
+                border-radius: 8px;
+                font-size: 14px;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 2000);
+        }
+
+        // 添加动画样式
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // 初始化加载简单签名
+        loadDemo('simple');
+    </script>
+</body>
+
+</html>
