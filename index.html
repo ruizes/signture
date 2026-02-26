@@ -49,6 +49,28 @@
                         <div class="button-group">
                             <button class="btn btn-primary" id="clearBtn">清除签名</button>
                             <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
+                            <button class="btn btn-secondary" id="saveDataBtn">保存数据</button>
+                        </div>
+                        <div class="replay-controls">
+                            <h4 class="replay-title">笔迹回放</h4>
+                            <div class="replay-buttons">
+                                <button class="btn btn-icon" id="playBtn" title="播放">▶️</button>
+                                <button class="btn btn-icon" id="pauseBtn" title="暂停" disabled>⏸️</button>
+                                <button class="btn btn-icon" id="resetBtn" title="重置">⏮️</button>
+                            </div>
+                            <div class="replay-speed">
+                                <label>倍速:</label>
+                                <select id="speedSelect">
+                                    <option value="0.5">0.5x</option>
+                                    <option value="1" selected>1x</option>
+                                    <option value="1.5">1.5x</option>
+                                    <option value="2">2x</option>
+                                    <option value="3">3x</option>
+                                </select>
+                            </div>
+                            <div class="replay-progress">
+                                <progress id="replayProgress" value="0" max="100"></progress>
+                            </div>
                         </div>
                     </div>
 
@@ -142,6 +164,7 @@
         </div>
     </footer>
 
+    <script type="text/javascript" src="/src/useSignatureReplay.js"></script>
     <script>
         // Toast 通知系统
         function showToast(message, type = 'info', title = '') {
@@ -210,6 +233,28 @@
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1a202c';
 
+        let signaturePoints = [];
+        let replayInstance = null;
+
+        if (typeof useSignatureReplay !== 'undefined') {
+            replayInstance = useSignatureReplay(canvas);
+            replayInstance.onStateChange((state) => {
+                document.getElementById('playBtn').disabled = state.isPlaying;
+                document.getElementById('pauseBtn').disabled = !state.isPlaying;
+                document.getElementById('replayProgress').value = state.progress;
+            });
+        }
+
+        function recordPoint(x, y, pressure, isPenUp = false) {
+            signaturePoints.push({
+                x,
+                y,
+                pressure: pressure || 80,
+                timestamp: Date.now(),
+                isPenUp
+            });
+        }
+
         // 鼠标事件
         canvas.addEventListener('mousedown', startDrawing);
         canvas.addEventListener('mousemove', draw);
@@ -247,6 +292,7 @@
         function startDrawing(e) {
             isDrawing = true;
             const coords = getCoordinates(e);
+            const pressure = e.pressure ? e.pressure * 100 : (80 + Math.random() * 20);
 
             if (!startTime) {
                 startTime = Date.now();
@@ -259,6 +305,7 @@
             ctx.moveTo(coords.x, coords.y);
             placeholder.style.display = 'none';
 
+            recordPoint(coords.x, coords.y, pressure, true);
             updateFeatures();
         }
 
@@ -266,6 +313,7 @@
             if (!isDrawing) return;
 
             const coords = getCoordinates(e);
+            const pressure = e.pressure ? e.pressure * 100 : (80 + Math.random() * 20);
 
             // 计算距离
             if (lastPoint) {
@@ -276,6 +324,8 @@
 
             ctx.lineTo(coords.x, coords.y);
             ctx.stroke();
+
+            recordPoint(coords.x, coords.y, pressure);
 
             lastPoint = coords;
             updateFeatures();
@@ -314,6 +364,11 @@
             strokeCount = 0;
             totalDistance = 0;
             lastPoint = null;
+            signaturePoints = [];
+            if (replayInstance) {
+                replayInstance.reset();
+                replayInstance.loadData([]);
+            }
             resetFeatures();
             showToast('签名已清除', 'success');
         });
@@ -354,6 +409,47 @@
 
                 showToast(message, result === 'success' ? 'success' : 'error', '验证完成');
             }, 1000);
+        });
+
+        // 保存签名数据
+        document.getElementById('saveDataBtn').addEventListener('click', () => {
+            if (signaturePoints.length === 0) {
+                showToast('请先绘制签名', 'warning');
+                return;
+            }
+            if (replayInstance) {
+                replayInstance.reset();
+                replayInstance.loadData([...signaturePoints]);
+            }
+            showToast(`已保存 ${signaturePoints.length} 个签名点数据，可进行回放`, 'success');
+        });
+
+        // 回放控制
+        document.getElementById('playBtn').addEventListener('click', () => {
+            if (!replayInstance || !replayInstance.hasData()) {
+                showToast('请先绘制签名并保存数据', 'warning');
+                return;
+            }
+            replayInstance.play();
+        });
+
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if (replayInstance) {
+                replayInstance.pause();
+            }
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (replayInstance) {
+                replayInstance.reset();
+            }
+        });
+
+        document.getElementById('speedSelect').addEventListener('change', (e) => {
+            if (replayInstance) {
+                replayInstance.setSpeed(parseFloat(e.target.value));
+                showToast(`已切换至 ${e.target.value}x 倍速`, 'info');
+            }
         });
 
         function getModeText(mode) {

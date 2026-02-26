@@ -655,4 +655,126 @@ body {
         right: 20px;
         min-width: auto;
     }
+
+    .replay-controls {
+        flex-direction: column;
+        gap: 15px;
+    }
+}
+
+.replay-controls {
+    margin-top: 20px;
+    padding: 20px;
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    border-radius: 16px;
+    border: 2px solid #e2e8f0;
+}
+
+.replay-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1a202c;
+    margin-bottom: 15px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.replay-title::before {
+    content: '🎬';
+}
+
+.replay-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 15px;
+}
+
+.btn-icon {
+    padding: 12px 20px;
+    font-size: 1.2rem;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+.btn-icon:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+}
+
+.btn-icon:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+    box-shadow: none;
+}
+
+.replay-speed {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.replay-speed label {
+    font-weight: 600;
+    color: #475569;
+    font-size: 0.9rem;
+}
+
+.replay-speed select {
+    padding: 8px 16px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #1a202c;
+    background: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.replay-speed select:hover {
+    border-color: #3b82f6;
+}
+
+.replay-speed select:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.replay-progress {
+    display: flex;
+    justify-content: center;
+}
+
+.replay-progress progress {
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.replay-progress progress::-webkit-progress-bar {
+    background: #e2e8f0;
+    border-radius: 4px;
+}
+
+.replay-progress progress::-webkit-progress-value {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    border-radius: 4px;
+    transition: width 0.1s ease;
+}
+
+.replay-progress progress::-moz-progress-bar {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    border-radius: 4px;
 }
