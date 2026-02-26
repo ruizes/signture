@@ -54,6 +54,38 @@
 
                     <div class="card">
                         <h3 class="card-title">
+                            <span class="card-icon">🎬</span>
+                            签名回放
+                        </h3>
+                        <div class="replay-controls" id="replayControls" style="display: none;">
+                            <div class="control-buttons" style="display: flex; gap: 8px; margin-bottom: 12px;">
+                                <button class="btn btn-primary" id="replayPlayBtn" style="flex: 1;">▶️ 播放</button>
+                                <button class="btn btn-secondary" id="replayPauseBtn" style="flex: 1;" disabled>⏸️ 暂停</button>
+                                <button class="btn btn-secondary" id="replayResetBtn" style="flex: 1;">🔄 重置</button>
+                            </div>
+                            <div class="speed-control" style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                                <label style="font-size: 14px; color: #4a5568;">倍速:</label>
+                                <input type="range" id="replaySpeedSlider" min="0.5" max="3" step="0.5" value="1" style="flex: 1;">
+                                <span id="replaySpeedValue" style="font-size: 14px; font-weight: 600; min-width: 40px;">1.0x</span>
+                            </div>
+                            <div class="progress-container">
+                                <div class="progress-bar-wrapper" id="replayProgressBar" style="height: 6px; background: #e2e8f0; border-radius: 3px; cursor: pointer; overflow: hidden;">
+                                    <div class="progress-bar" id="replayProgressFill" style="height: 100%; width: 0%; background: linear-gradient(90deg, #4299e1, #667eea); border-radius: 3px; transition: width 0.1s;"></div>
+                                </div>
+                                <div class="progress-info" style="display: flex; justify-content: space-between; font-size: 12px; color: #718096; margin-top: 4px;">
+                                    <span id="replayCurrentTime">0.0s</span>
+                                    <span id="replayStatus" style="font-weight: 500;">就绪</span>
+                                    <span id="replayTotalTime">0.0s</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="replay-empty" id="replayEmpty" style="text-align: center; padding: 20px; color: #a0aec0; font-size: 14px;">
+                            绘制签名后可回放
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
                             <span class="card-icon">⚙️</span>
                             验证参数
                         </h3>
@@ -205,6 +237,10 @@
         let totalDistance = 0;
         let lastPoint = null;
 
+        // 签名数据记录
+        let signatureStrokes = []; // 所有笔画
+        let currentStroke = null; // 当前笔画
+
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -247,13 +283,24 @@
         function startDrawing(e) {
             isDrawing = true;
             const coords = getCoordinates(e);
+            const timestamp = Date.now();
 
             if (!startTime) {
-                startTime = Date.now();
+                startTime = timestamp;
             }
 
             strokeCount++;
             lastPoint = coords;
+
+            // 开始新笔画
+            currentStroke = {
+                points: [{
+                    x: coords.x,
+                    y: coords.y,
+                    pressure: 0.7 + Math.random() * 0.3, // 模拟压力值
+                    timestamp: timestamp
+                }]
+            };
 
             ctx.beginPath();
             ctx.moveTo(coords.x, coords.y);
@@ -266,12 +313,23 @@
             if (!isDrawing) return;
 
             const coords = getCoordinates(e);
+            const timestamp = Date.now();
 
             // 计算距离
             if (lastPoint) {
                 const dx = coords.x - lastPoint.x;
                 const dy = coords.y - lastPoint.y;
                 totalDistance += Math.sqrt(dx * dx + dy * dy);
+            }
+
+            // 记录点数据
+            if (currentStroke) {
+                currentStroke.points.push({
+                    x: coords.x,
+                    y: coords.y,
+                    pressure: 0.7 + Math.random() * 0.3, // 模拟压力值
+                    timestamp: timestamp
+                });
             }
 
             ctx.lineTo(coords.x, coords.y);
@@ -286,6 +344,35 @@
             isDrawing = false;
             ctx.closePath();
             lastPoint = null;
+
+            // 保存当前笔画
+            if (currentStroke && currentStroke.points.length > 0) {
+                signatureStrokes.push(currentStroke);
+                currentStroke = null;
+                updateReplayUI();
+            }
+        }
+
+        // 更新回放UI
+        function updateReplayUI() {
+            const hasSignature = signatureStrokes.length > 0;
+            const replayControls = document.getElementById('replayControls');
+            const replayEmpty = document.getElementById('replayEmpty');
+
+            if (hasSignature) {
+                replayControls.style.display = 'block';
+                replayEmpty.style.display = 'none';
+
+                // 计算总时长
+                let totalDuration = 0;
+                if (signatureStrokes.length > 0) {
+                    const firstPoint = signatureStrokes[0].points[0];
+                    const lastStroke = signatureStrokes[signatureStrokes.length - 1];
+                    const lastPoint = lastStroke.points[lastStroke.points.length - 1];
+                    totalDuration = lastPoint.timestamp - firstPoint.timestamp;
+                }
+                document.getElementById('replayTotalTime').textContent = (totalDuration / 1000).toFixed(1) + 's';
+            }
         }
 
         function updateFeatures() {
@@ -314,6 +401,14 @@
             strokeCount = 0;
             totalDistance = 0;
             lastPoint = null;
+            signatureStrokes = [];
+            currentStroke = null;
+
+            // 重置回放UI
+            document.getElementById('replayControls').style.display = 'none';
+            document.getElementById('replayEmpty').style.display = 'block';
+            resetReplay();
+
             resetFeatures();
             showToast('签名已清除', 'success');
         });
@@ -376,6 +471,310 @@
         document.getElementById('mode').addEventListener('change', (e) => {
             const modeText = getModeText(e.target.value);
             showToast(`已切换到${modeText}`, 'info', '模式切换');
+        });
+
+        // ==================== 签名回放功能 ====================
+
+        // 回放状态
+        let replayState = {
+            isPlaying: false,
+            animationId: null,
+            currentStrokeIndex: 0,
+            currentPointIndex: 0,
+            lastFrameTime: 0,
+            accumulatedTime: 0,
+            speed: 1
+        };
+
+        // 回放控制元素
+        const replayPlayBtn = document.getElementById('replayPlayBtn');
+        const replayPauseBtn = document.getElementById('replayPauseBtn');
+        const replayResetBtn = document.getElementById('replayResetBtn');
+        const replaySpeedSlider = document.getElementById('replaySpeedSlider');
+        const replaySpeedValue = document.getElementById('replaySpeedValue');
+        const replayProgressBar = document.getElementById('replayProgressBar');
+        const replayProgressFill = document.getElementById('replayProgressFill');
+        const replayCurrentTime = document.getElementById('replayCurrentTime');
+        const replayStatus = document.getElementById('replayStatus');
+
+        // 根据压力值计算线条宽度
+        function getLineWidth(pressure) {
+            const minWidth = 1.5;
+            const maxWidth = 4.5;
+            return minWidth + (maxWidth - minWidth) * pressure;
+        }
+
+        // 批量绘制笔画（优化性能）
+        function drawStrokeBatch(stroke, startIndex, endIndex) {
+            if (startIndex >= endIndex || !stroke.points[startIndex]) return;
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#1a202c';
+
+            // 绘制起点
+            const startPoint = stroke.points[startIndex];
+            ctx.lineWidth = getLineWidth(startPoint.pressure);
+            ctx.beginPath();
+            ctx.arc(startPoint.x, startPoint.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+            ctx.fillStyle = '#1a202c';
+            ctx.fill();
+
+            // 批量绘制线条
+            for (let i = startIndex + 1; i < endIndex && i < stroke.points.length; i++) {
+                const from = stroke.points[i - 1];
+                const to = stroke.points[i];
+                const avgPressure = (from.pressure + to.pressure) / 2;
+
+                ctx.lineWidth = getLineWidth(avgPressure);
+                ctx.beginPath();
+                ctx.moveTo(from.x, from.y);
+                ctx.lineTo(to.x, to.y);
+                ctx.stroke();
+            }
+        }
+
+        // 计算回放进度
+        function calculateReplayProgress() {
+            if (signatureStrokes.length === 0) return 0;
+
+            let totalPoints = 0;
+            let completedPoints = 0;
+
+            for (let i = 0; i < signatureStrokes.length; i++) {
+                const strokePoints = signatureStrokes[i].points.length;
+                totalPoints += strokePoints;
+
+                if (i < replayState.currentStrokeIndex) {
+                    completedPoints += strokePoints;
+                } else if (i === replayState.currentStrokeIndex) {
+                    completedPoints += replayState.currentPointIndex;
+                }
+            }
+
+            return totalPoints > 0 ? completedPoints / totalPoints : 0;
+        }
+
+        // 更新回放UI
+        function updateReplayStatus(status) {
+            const statusMap = {
+                'idle': '就绪',
+                'playing': '播放中',
+                'paused': '已暂停',
+                'completed': '已完成'
+            };
+            replayStatus.textContent = statusMap[status] || status;
+            replayStatus.style.color = status === 'playing' ? '#48bb78' : (status === 'completed' ? '#4299e1' : '#718096');
+
+            replayPlayBtn.disabled = status === 'playing';
+            replayPauseBtn.disabled = status !== 'playing';
+        }
+
+        // 更新进度显示
+        function updateReplayProgress() {
+            const progress = calculateReplayProgress();
+            replayProgressFill.style.width = `${progress * 100}%`;
+
+            const totalDuration = signatureStrokes.length > 0
+                ? signatureStrokes[signatureStrokes.length - 1].points[signatureStrokes[signatureStrokes.length - 1].points.length - 1].timestamp - signatureStrokes[0].points[0].timestamp
+                : 0;
+            const currentDuration = totalDuration * progress;
+
+            replayCurrentTime.textContent = (currentDuration / 1000).toFixed(1) + 's';
+        }
+
+        // 绘制下一帧（优化版本）
+        function drawNextReplayFrame(timestamp) {
+            if (!replayState.isPlaying) return;
+
+            if (!replayState.lastFrameTime) {
+                replayState.lastFrameTime = timestamp;
+            }
+
+            const deltaTime = timestamp - replayState.lastFrameTime;
+            replayState.lastFrameTime = timestamp;
+
+            // 每帧最多绘制时间（毫秒），控制流畅度
+            const maxDrawTimePerFrame = 16 * replayState.speed; // 约60fps
+            let drawTime = 0;
+
+            // 批量绘制多个点
+            while (drawTime < maxDrawTimePerFrame && replayState.isPlaying) {
+                const startDraw = performance.now();
+                const shouldContinue = drawNextBatch(5); // 每批绘制5个点
+                const endDraw = performance.now();
+
+                drawTime += (endDraw - startDraw);
+
+                if (!shouldContinue) {
+                    break;
+                }
+            }
+
+            updateReplayProgress();
+
+            // 检查是否完成
+            if (replayState.currentStrokeIndex >= signatureStrokes.length) {
+                completeReplay();
+                return;
+            }
+
+            if (replayState.isPlaying) {
+                replayState.animationId = requestAnimationFrame(drawNextReplayFrame);
+            }
+        }
+
+        // 批量绘制下一个片段
+        function drawNextBatch(batchSize) {
+            if (replayState.currentStrokeIndex >= signatureStrokes.length) {
+                return false;
+            }
+
+            const currentStroke = signatureStrokes[replayState.currentStrokeIndex];
+            const points = currentStroke.points;
+
+            if (points.length === 0) {
+                replayState.currentStrokeIndex++;
+                replayState.currentPointIndex = 0;
+                return replayState.currentStrokeIndex < signatureStrokes.length;
+            }
+
+            // 计算本批次的结束索引
+            const startIndex = replayState.currentPointIndex;
+            const endIndex = Math.min(startIndex + batchSize, points.length);
+
+            // 批量绘制
+            drawStrokeBatch(currentStroke, startIndex, endIndex);
+
+            // 更新索引
+            replayState.currentPointIndex = endIndex;
+
+            // 如果当前笔画完成，移动到下一个笔画
+            if (replayState.currentPointIndex >= points.length) {
+                replayState.currentStrokeIndex++;
+                replayState.currentPointIndex = 0;
+            }
+
+            return replayState.currentStrokeIndex < signatureStrokes.length;
+        }
+
+        // 完成回放
+        function completeReplay() {
+            replayState.isPlaying = false;
+            cancelAnimationFrame(replayState.animationId);
+            replayState.animationId = null;
+            updateReplayStatus('completed');
+        }
+
+        // 开始回放
+        function startReplay() {
+            if (signatureStrokes.length === 0) return;
+
+            // 如果已完成，重置
+            if (replayState.currentStrokeIndex >= signatureStrokes.length) {
+                resetReplay();
+            }
+
+            replayState.isPlaying = true;
+            replayState.lastFrameTime = 0;
+            updateReplayStatus('playing');
+            replayState.animationId = requestAnimationFrame(drawNextReplayFrame);
+        }
+
+        // 暂停回放
+        function pauseReplay() {
+            if (!replayState.isPlaying) return;
+
+            replayState.isPlaying = false;
+            cancelAnimationFrame(replayState.animationId);
+            replayState.animationId = null;
+            updateReplayStatus('paused');
+        }
+
+        // 重置回放
+        function resetReplay() {
+            pauseReplay();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            replayState.currentStrokeIndex = 0;
+            replayState.currentPointIndex = 0;
+            replayState.accumulatedTime = 0;
+            replayState.lastFrameTime = 0;
+            updateReplayStatus('idle');
+            updateReplayProgress();
+        }
+
+        // 跳转到指定进度（优化版本）
+        function seekReplay(progress) {
+            const wasPlaying = replayState.isPlaying;
+            pauseReplay();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const targetProgress = Math.max(0, Math.min(1, progress));
+
+            let totalPoints = 0;
+            for (const stroke of signatureStrokes) {
+                totalPoints += stroke.points.length;
+            }
+
+            const targetPointIndex = Math.floor(totalPoints * targetProgress);
+            let currentTotalIndex = 0;
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#1a202c';
+
+            for (let s = 0; s < signatureStrokes.length; s++) {
+                const stroke = signatureStrokes[s];
+                const points = stroke.points;
+
+                if (points.length === 0) continue;
+
+                if (currentTotalIndex + points.length <= targetPointIndex) {
+                    // 批量绘制整个笔画
+                    drawStrokeBatch(stroke, 0, points.length);
+                    currentTotalIndex += points.length;
+                } else if (currentTotalIndex < targetPointIndex) {
+                    const pointsToDraw = targetPointIndex - currentTotalIndex;
+                    drawStrokeBatch(stroke, 0, pointsToDraw);
+
+                    replayState.currentStrokeIndex = s;
+                    replayState.currentPointIndex = pointsToDraw;
+                    updateReplayProgress();
+
+                    if (wasPlaying) startReplay();
+                    return;
+                } else {
+                    replayState.currentStrokeIndex = s;
+                    replayState.currentPointIndex = 0;
+                    updateReplayProgress();
+
+                    if (wasPlaying) startReplay();
+                    return;
+                }
+            }
+
+            replayState.currentStrokeIndex = signatureStrokes.length;
+            replayState.currentPointIndex = 0;
+            updateReplayProgress();
+
+            if (wasPlaying) completeReplay();
+        }
+
+        // 绑定回放控制事件
+        replayPlayBtn.addEventListener('click', startReplay);
+        replayPauseBtn.addEventListener('click', pauseReplay);
+        replayResetBtn.addEventListener('click', resetReplay);
+
+        replaySpeedSlider.addEventListener('input', (e) => {
+            replayState.speed = parseFloat(e.target.value);
+            replaySpeedValue.textContent = replayState.speed.toFixed(1) + 'x';
+        });
+
+        replayProgressBar.addEventListener('click', (e) => {
+            const rect = replayProgressBar.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const progress = x / rect.width;
+            seekReplay(progress);
         });
 
         // 页面加载完成提示
