@@ -9,6 +9,141 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .replay-controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .replay-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .replay-btn:disabled {
+            background: #e2e8f0;
+            color: #a0aec0;
+            cursor: not-allowed;
+        }
+        
+        .replay-btn-play {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+        
+        .replay-btn-play:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+        }
+        
+        .replay-btn-pause {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+        }
+        
+        .replay-btn-pause:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
+        }
+        
+        .replay-btn-reset {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        }
+        
+        .replay-btn-reset:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+        }
+        
+        .speed-selector {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 12px;
+        }
+        
+        .speed-selector span {
+            font-weight: 600;
+            color: #475569;
+            font-size: 0.9rem;
+        }
+        
+        .speed-btn {
+            padding: 6px 14px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        
+        .speed-btn:hover {
+            border-color: #3b82f6;
+        }
+        
+        .speed-btn.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+            border-color: transparent;
+        }
+        
+        .progress-container {
+            margin-top: 12px;
+        }
+        
+        .progress-bar {
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6, #667eea);
+            transition: width 0.05s linear;
+            width: 0%;
+        }
+        
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-top: 6px;
+        }
+        
+        .replay-section {
+            border-top: 2px dashed #e2e8f0;
+            padding-top: 15px;
+            margin-top: 15px;
+        }
+        
+        .replay-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #1a202c;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+    </style>
 </head>
 
 <body>
@@ -49,6 +184,35 @@
                         <div class="button-group">
                             <button class="btn btn-primary" id="clearBtn">清除签名</button>
                             <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
+                        </div>
+                        
+                        <div class="replay-section">
+                            <div class="replay-title">
+                                <span>🔄</span>
+                                笔迹回放
+                            </div>
+                            <div class="replay-controls">
+                                <button class="replay-btn replay-btn-play" id="playBtn" disabled>▶ 播放</button>
+                                <button class="replay-btn replay-btn-pause" id="pauseBtn" disabled>⏸ 暂停</button>
+                                <button class="replay-btn replay-btn-reset" id="resetReplayBtn" disabled>↺ 重置</button>
+                            </div>
+                            <div class="speed-selector">
+                                <span>倍速:</span>
+                                <button class="speed-btn" data-speed="0.5">0.5x</button>
+                                <button class="speed-btn active" data-speed="1">1x</button>
+                                <button class="speed-btn" data-speed="1.5">1.5x</button>
+                                <button class="speed-btn" data-speed="2">2x</button>
+                                <button class="speed-btn" data-speed="3">3x</button>
+                            </div>
+                            <div class="progress-container">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="progressFill"></div>
+                                </div>
+                                <div class="progress-info">
+                                    <span id="progressText">进度: 0%</span>
+                                    <span id="timeText">时间: 0.00s</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -143,7 +307,6 @@
     </footer>
 
     <script>
-        // Toast 通知系统
         function showToast(message, type = 'info', title = '') {
             const toastIcons = {
                 info: 'ℹ️',
@@ -172,14 +335,12 @@
 
             document.body.appendChild(toast);
 
-            // 自动关闭
             setTimeout(() => {
                 toast.classList.add('hiding');
                 setTimeout(() => toast.remove(), 300);
             }, 3000);
         }
 
-        // 导航链接处理
         document.querySelectorAll('.nav-link').forEach(link => {
             link.addEventListener('click', (e) => {
                 const page = e.currentTarget.dataset.page;
@@ -195,28 +356,27 @@
             });
         });
 
-        // 签名绘制功能
         const canvas = document.getElementById('signatureCanvas');
         const ctx = canvas.getContext('2d');
         const placeholder = document.getElementById('canvasPlaceholder');
+        
         let isDrawing = false;
         let startTime = null;
         let strokeCount = 0;
         let totalDistance = 0;
         let lastPoint = null;
+        let signaturePoints = [];
 
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1a202c';
 
-        // 鼠标事件
         canvas.addEventListener('mousedown', startDrawing);
         canvas.addEventListener('mousemove', draw);
         canvas.addEventListener('mouseup', stopDrawing);
         canvas.addEventListener('mouseout', stopDrawing);
 
-        // 触摸事件
         canvas.addEventListener('touchstart', (e) => {
             e.preventDefault();
             startDrawing(e);
@@ -255,11 +415,20 @@
             strokeCount++;
             lastPoint = coords;
 
+            const point = {
+                x: coords.x,
+                y: coords.y,
+                pressure: 0.5 + Math.random() * 0.5,
+                timestamp: Date.now()
+            };
+            signaturePoints.push(point);
+
             ctx.beginPath();
             ctx.moveTo(coords.x, coords.y);
             placeholder.style.display = 'none';
 
             updateFeatures();
+            updateReplayButtons();
         }
 
         function draw(e) {
@@ -267,12 +436,19 @@
 
             const coords = getCoordinates(e);
 
-            // 计算距离
             if (lastPoint) {
                 const dx = coords.x - lastPoint.x;
                 const dy = coords.y - lastPoint.y;
                 totalDistance += Math.sqrt(dx * dx + dy * dy);
             }
+
+            const point = {
+                x: coords.x,
+                y: coords.y,
+                pressure: 0.5 + Math.random() * 0.5,
+                timestamp: Date.now()
+            };
+            signaturePoints.push(point);
 
             ctx.lineTo(coords.x, coords.y);
             ctx.stroke();
@@ -291,7 +467,7 @@
         function updateFeatures() {
             const duration = startTime ? ((Date.now() - startTime) / 1000).toFixed(2) : 0;
             const speed = duration > 0 ? (totalDistance / duration).toFixed(1) : 0;
-            const pressure = (Math.random() * 30 + 70).toFixed(1); // 模拟压力值
+            const pressure = (Math.random() * 30 + 70).toFixed(1);
 
             document.getElementById('strokeSpeed').textContent = `${speed} px/s`;
             document.getElementById('strokePressure').textContent = `${pressure}%`;
@@ -306,7 +482,6 @@
             document.getElementById('signDuration').textContent = '-';
         }
 
-        // 清除签名
         document.getElementById('clearBtn').addEventListener('click', () => {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             placeholder.style.display = 'block';
@@ -314,16 +489,16 @@
             strokeCount = 0;
             totalDistance = 0;
             lastPoint = null;
+            signaturePoints = [];
             resetFeatures();
+            resetReplay();
             showToast('签名已清除', 'success');
         });
 
-        // 验证签名
         document.getElementById('verifyBtn').addEventListener('click', () => {
-            // 检查是否有签名
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const hasSignature = imageData.data.some((channel, index) => {
-                return index % 4 === 3 && channel !== 0; // 检查alpha通道
+                return index % 4 === 3 && channel !== 0;
             });
 
             if (!hasSignature) {
@@ -335,7 +510,6 @@
             const threshold = document.getElementById('threshold').value;
             const mode = document.getElementById('mode').value;
 
-            // 模拟验证过程
             resultArea.innerHTML = '<div class="result-placeholder">正在验证中...</div>';
 
             setTimeout(() => {
@@ -365,24 +539,222 @@
             return modes[mode] || mode;
         }
 
-        // 阈值滑块
-        const threshold = document.getElementById('threshold');
+        const thresholdEl = document.getElementById('threshold');
         const thresholdValue = document.getElementById('thresholdValue');
-        threshold.addEventListener('input', () => {
-            thresholdValue.textContent = `${threshold.value}%`;
+        thresholdEl.addEventListener('input', () => {
+            thresholdValue.textContent = `${thresholdEl.value}%`;
         });
 
-        // 验证模式改变提示
         document.getElementById('mode').addEventListener('change', (e) => {
             const modeText = getModeText(e.target.value);
             showToast(`已切换到${modeText}`, 'info', '模式切换');
         });
 
-        // 页面加载完成提示
         window.addEventListener('load', () => {
             setTimeout(() => {
                 showToast('欢迎使用动态签名验证系统！', 'success', '欢迎');
             }, 500);
+        });
+
+        let playbackSpeed = 1;
+        let isReplaying = false;
+        let isPaused = false;
+        let animationFrameId = null;
+        let replayStartTime = null;
+        let pausedTime = 0;
+        let lastDrawnIndex = -1;
+
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetReplayBtn = document.getElementById('resetReplayBtn');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const timeText = document.getElementById('timeText');
+
+        function updateReplayButtons() {
+            const hasPoints = signaturePoints.length > 0;
+            playBtn.disabled = !hasPoints || isReplaying;
+            pauseBtn.disabled = !isReplaying;
+            resetReplayBtn.disabled = !hasPoints;
+        }
+
+        function formatTime(ms) {
+            return (ms / 1000).toFixed(2) + 's';
+        }
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            lastDrawnIndex = -1;
+        }
+
+        function drawSegment(point, prevPoint) {
+            ctx.strokeStyle = '#1a202c';
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 2 + point.pressure * 4;
+
+            if (prevPoint) {
+                const timeDiff = point.timestamp - prevPoint.timestamp;
+                const distance = Math.sqrt(
+                    Math.pow(point.x - prevPoint.x, 2) +
+                    Math.pow(point.y - prevPoint.y, 2)
+                );
+
+                if (timeDiff > 100 || distance > 50) {
+                    ctx.beginPath();
+                    ctx.arc(point.x, point.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+                    ctx.fillStyle = '#1a202c';
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.moveTo(prevPoint.x, prevPoint.y);
+                    ctx.lineTo(point.x, point.y);
+                    ctx.stroke();
+                }
+            } else {
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#1a202c';
+                ctx.fill();
+            }
+        }
+
+        function drawPointsUpTo(targetIndex) {
+            const startIndex = lastDrawnIndex + 1;
+            const endIndex = Math.min(targetIndex, signaturePoints.length - 1);
+
+            for (let i = startIndex; i <= endIndex; i++) {
+                const prevPoint = i > 0 ? signaturePoints[i - 1] : null;
+                drawSegment(signaturePoints[i], prevPoint);
+                lastDrawnIndex = i;
+            }
+        }
+
+        function animate(timestamp) {
+            if (signaturePoints.length === 0) return;
+
+            if (replayStartTime === null) {
+                replayStartTime = timestamp;
+            }
+
+            const elapsed = (timestamp - replayStartTime) * playbackSpeed + pausedTime;
+            const totalDuration = signaturePoints[signaturePoints.length - 1].timestamp - signaturePoints[0].timestamp;
+
+            let currentIndex = 0;
+            for (let i = 0; i < signaturePoints.length; i++) {
+                const relativeTime = signaturePoints[i].timestamp - signaturePoints[0].timestamp;
+                if (relativeTime <= elapsed) {
+                    currentIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            drawPointsUpTo(currentIndex);
+
+            const progress = Math.min((elapsed / totalDuration) * 100, 100);
+            const currentTime = Math.min(elapsed, totalDuration);
+
+            progressFill.style.width = progress + '%';
+            progressText.textContent = `进度: ${progress.toFixed(1)}%`;
+            timeText.textContent = `时间: ${formatTime(currentTime)}`;
+
+            if (currentIndex >= signaturePoints.length - 1) {
+                isReplaying = false;
+                isPaused = false;
+                updateReplayButtons();
+                playBtn.textContent = '▶ 播放';
+                showToast('回放完成', 'success');
+                return;
+            }
+
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function startReplay() {
+            if (signaturePoints.length === 0) return;
+
+            const progress = parseFloat(progressFill.style.width) || 0;
+            if (progress >= 100) {
+                clearCanvas();
+                pausedTime = 0;
+                replayStartTime = null;
+            }
+
+            isReplaying = true;
+            isPaused = false;
+            updateReplayButtons();
+            playBtn.textContent = '▶ 播放中...';
+            
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function pauseReplay() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+
+            if (replayStartTime !== null) {
+                pausedTime += (performance.now() - replayStartTime) * playbackSpeed;
+                replayStartTime = null;
+            }
+
+            isReplaying = false;
+            isPaused = true;
+            updateReplayButtons();
+            playBtn.textContent = '▶ 继续';
+        }
+
+        function resetReplay() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+
+            replayStartTime = null;
+            pausedTime = 0;
+            isReplaying = false;
+            isPaused = false;
+
+            clearCanvas();
+            
+            progressFill.style.width = '0%';
+            progressText.textContent = '进度: 0%';
+            timeText.textContent = '时间: 0.00s';
+            
+            playBtn.textContent = '▶ 播放';
+            updateReplayButtons();
+        }
+
+        playBtn.addEventListener('click', () => {
+            if (isReplaying) return;
+            startReplay();
+        });
+
+        pauseBtn.addEventListener('click', pauseReplay);
+        resetReplayBtn.addEventListener('click', resetReplay);
+
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const wasPlaying = isReplaying;
+                
+                if (wasPlaying) {
+                    pauseReplay();
+                }
+
+                document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                playbackSpeed = parseFloat(e.target.dataset.speed);
+
+                if (wasPlaying) {
+                    replayStartTime = null;
+                    isReplaying = true;
+                    isPaused = false;
+                    updateReplayButtons();
+                    animationFrameId = requestAnimationFrame(animate);
+                }
+            });
         });
     </script>
 </body>
