@@ -623,6 +623,127 @@ body {
     font-weight: 500;
 }
 
+/* 签名回放样式 */
+.signature-replay {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.replay-canvas-container {
+    position: relative;
+}
+
+.replay-placeholder {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #94a3b8;
+    font-size: 1rem;
+    pointer-events: none;
+    font-weight: 500;
+}
+
+.replay-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.replay-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.progress-slider {
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, #e2e8f0 0%, #cbd5e1 100%);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.progress-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+    transition: all 0.2s ease;
+}
+
+.progress-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.6);
+}
+
+.progress-slider:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.progress-text {
+    text-align: center;
+    font-size: 0.9rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.replay-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+.replay-speed {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+}
+
+.speed-label {
+    font-weight: 600;
+    color: #1a202c;
+    font-size: 0.95rem;
+}
+
+.speed-options {
+    display: flex;
+    gap: 8px;
+}
+
+.speed-btn {
+    padding: 8px 16px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    background: white;
+    color: #475569;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 0.9rem;
+}
+
+.speed-btn:hover {
+    border-color: #3b82f6;
+    color: #3b82f6;
+}
+
+.speed-btn.active {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+}
+
 @media (max-width: 768px) {
     .header-content {
         flex-direction: column;
@@ -654,5 +775,15 @@ body {
         left: 20px;
         right: 20px;
         min-width: auto;
+    }
+
+    .replay-speed {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .speed-options {
+        flex-wrap: wrap;
+        justify-content: center;
     }
 }
