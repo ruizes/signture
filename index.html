@@ -49,6 +49,49 @@
                         <div class="button-group">
                             <button class="btn btn-primary" id="clearBtn">清除签名</button>
                             <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
+                            <button class="btn btn-outline" id="saveSignatureBtn">保存签名数据</button>
+                            <button class="btn btn-outline" id="loadSampleBtn">加载示例签名</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 class="card-title">
+                            <span class="card-icon">▶️</span>
+                            笔迹回放
+                        </h3>
+                        <div class="canvas-container">
+                            <canvas id="replayCanvas" width="500" height="300"></canvas>
+                            <div class="canvas-placeholder" id="replayPlaceholder">先绘制并保存签名后可回放</div>
+                        </div>
+                        
+                        <div class="replay-controls">
+                            <div class="speed-control">
+                                <label>倍速:</label>
+                                <select id="speedSelect">
+                                    <option value="0.25">0.25x</option>
+                                    <option value="0.5">0.5x</option>
+                                    <option value="1" selected>1x</option>
+                                    <option value="2">2x</option>
+                                    <option value="4">4x</option>
+                                </select>
+                            </div>
+                            
+                            <div class="progress-control">
+                                <input type="range" id="progressSlider" min="0" max="100" value="0" step="0.1">
+                                <span id="progressText">0%</span>
+                            </div>
+                            
+                            <div class="button-group">
+                                <button class="btn btn-primary" id="playBtn" disabled>
+                                    <span>▶️</span> 播放
+                                </button>
+                                <button class="btn btn-secondary" id="pauseBtn" disabled>
+                                    <span>⏸️</span> 暂停
+                                </button>
+                                <button class="btn btn-outline" id="resetBtn" disabled>
+                                    <span>🔄</span> 重置
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -144,7 +187,7 @@
 
     <script>
         // Toast 通知系统
-        function showToast(message, type = 'info', title = '') {
+        window.showToast = function showToast(message, type = 'info', title = '') {
             const toastIcons = {
                 info: 'ℹ️',
                 success: '✅',
@@ -200,10 +243,12 @@
         const ctx = canvas.getContext('2d');
         const placeholder = document.getElementById('canvasPlaceholder');
         let isDrawing = false;
-        let startTime = null;
-        let strokeCount = 0;
-        let totalDistance = 0;
+        window.startTime = null;
+        window.strokeCount = 0;
+        window.totalDistance = 0;
         let lastPoint = null;
+        window.signaturePoints = []; // 记录签名点数据
+        window.signatureStartTime = null; // 签名开始时间
 
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
@@ -247,38 +292,71 @@
         function startDrawing(e) {
             isDrawing = true;
             const coords = getCoordinates(e);
+            const timestamp = Date.now();
 
-            if (!startTime) {
-                startTime = Date.now();
+            if (!window.startTime) {
+                window.startTime = timestamp;
+                window.signatureStartTime = timestamp;
+                window.signaturePoints = []; // 重置点数据
             }
 
-            strokeCount++;
+            window.strokeCount++;
             lastPoint = coords;
+
+            // 记录点数据
+            const point = {
+                x: coords.x,
+                y: coords.y,
+                pressure: getPressure(e),
+                timestamp: timestamp
+            };
+            window.signaturePoints.push(point);
 
             ctx.beginPath();
             ctx.moveTo(coords.x, coords.y);
             placeholder.style.display = 'none';
 
-            updateFeatures();
+            window.updateFeatures();
         }
 
         function draw(e) {
             if (!isDrawing) return;
 
             const coords = getCoordinates(e);
+            const timestamp = Date.now();
 
             // 计算距离
             if (lastPoint) {
                 const dx = coords.x - lastPoint.x;
                 const dy = coords.y - lastPoint.y;
-                totalDistance += Math.sqrt(dx * dx + dy * dy);
+                window.totalDistance += Math.sqrt(dx * dx + dy * dy);
             }
+
+            // 记录点数据
+            const point = {
+                x: coords.x,
+                y: coords.y,
+                pressure: getPressure(e),
+                timestamp: timestamp
+            };
+            window.signaturePoints.push(point);
 
             ctx.lineTo(coords.x, coords.y);
             ctx.stroke();
 
             lastPoint = coords;
-            updateFeatures();
+            window.updateFeatures();
+        }
+
+        // 获取压力值
+        function getPressure(e) {
+            if (e.touches && e.touches[0]) {
+                return e.touches[0].force || 0.5;
+            }
+            if (e.pointerType === 'pen' || e.pressure !== undefined) {
+                return e.pressure > 0 ? e.pressure : 0.5;
+            }
+            return 0.5 + Math.random() * 0.2; // 模拟压力值
         }
 
         function stopDrawing() {
@@ -288,14 +366,14 @@
             lastPoint = null;
         }
 
-        function updateFeatures() {
-            const duration = startTime ? ((Date.now() - startTime) / 1000).toFixed(2) : 0;
-            const speed = duration > 0 ? (totalDistance / duration).toFixed(1) : 0;
+        window.updateFeatures = function updateFeatures() {
+            const duration = window.startTime ? ((Date.now() - window.startTime) / 1000).toFixed(2) : 0;
+            const speed = duration > 0 ? (window.totalDistance / duration).toFixed(1) : 0;
             const pressure = (Math.random() * 30 + 70).toFixed(1); // 模拟压力值
 
             document.getElementById('strokeSpeed').textContent = `${speed} px/s`;
             document.getElementById('strokePressure').textContent = `${pressure}%`;
-            document.getElementById('strokeOrder').textContent = strokeCount;
+            document.getElementById('strokeOrder').textContent = window.strokeCount;
             document.getElementById('signDuration').textContent = `${duration}s`;
         }
 
@@ -310,13 +388,54 @@
         document.getElementById('clearBtn').addEventListener('click', () => {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             placeholder.style.display = 'block';
-            startTime = null;
-            strokeCount = 0;
-            totalDistance = 0;
+            window.startTime = null;
+            window.signatureStartTime = null;
+            window.signaturePoints = [];
+            window.strokeCount = 0;
+            window.totalDistance = 0;
             lastPoint = null;
             resetFeatures();
             showToast('签名已清除', 'success');
         });
+
+        // 保存签名数据
+        window.savedSignatureData = null;
+        document.getElementById('saveSignatureBtn').addEventListener('click', () => {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const hasSignature = imageData.data.some((channel, index) => {
+                return index % 4 === 3 && channel !== 0;
+            });
+
+            if (!hasSignature || window.signaturePoints.length === 0) {
+                showToast('请先绘制签名后再保存', 'warning', '保存失败');
+                return;
+            }
+
+            window.savedSignatureData = [...window.signaturePoints];
+            if (window.replayController) {
+                window.replayController.setSignatureData(savedSignatureData);
+            }
+            enableReplayControls();
+            showToast(`签名数据已保存！共 ${savedSignatureData.length} 个点`, 'success', '保存成功');
+        });
+
+        // 启用回放控制
+        window.enableReplayControls = function() {
+            document.getElementById('playBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = false;
+            document.getElementById('resetBtn').disabled = false;
+            document.getElementById('progressSlider').disabled = false;
+            document.getElementById('replayPlaceholder').style.display = 'none';
+        }
+
+        // 禁用回放控制
+        window.disableReplayControls = function() {
+            document.getElementById('playBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = true;
+            document.getElementById('resetBtn').disabled = true;
+            document.getElementById('progressSlider').disabled = true;
+            document.getElementById('replayPlaceholder').style.display = 'block';
+        }
 
         // 验证签名
         document.getElementById('verifyBtn').addEventListener('click', () => {
@@ -384,6 +503,212 @@
                 showToast('欢迎使用动态签名验证系统！', 'success', '欢迎');
             }, 500);
         });
+    </script>
+
+    <!-- 回放功能模块 -->
+    <script type="module">
+        import { createSignatureReplay, ReplayStatus } from '/src/hooks/useSignatureReplay.js';
+        import { generateSampleSignature } from '/src/utils/signatureUtils.js';
+        
+        // 暴露全局函数
+        window.generateSampleSignature = generateSampleSignature;
+
+        // 初始化回放控制器
+        const replayCanvas = document.getElementById('replayCanvas');
+        const replayCtx = replayCanvas.getContext('2d');
+        
+        // 设置回放画布样式
+        replayCtx.lineWidth = 3;
+        replayCtx.lineCap = 'round';
+        replayCtx.lineJoin = 'round';
+        replayCtx.strokeStyle = '#1a202c';
+
+        // 创建回放控制器
+        const replayController = createSignatureReplay({
+            ctx: replayCtx,
+            onStatusChange: (status) => {
+                updateReplayUI(status);
+            },
+            onProgress: (progress) => {
+                const progressSlider = document.getElementById('progressSlider');
+                const progressText = document.getElementById('progressText');
+                progressSlider.value = progress * 100;
+                progressText.textContent = `${Math.round(progress * 100)}%`;
+            }
+        });
+
+        // 暴露到全局
+        window.replayController = replayController;
+
+        // 更新回放UI状态
+        function updateReplayUI(status) {
+            const playBtn = document.getElementById('playBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+            
+            switch(status) {
+                case ReplayStatus.IDLE:
+                    playBtn.innerHTML = '<span>▶️</span> 播放';
+                    pauseBtn.disabled = true;
+                    break;
+                case ReplayStatus.PLAYING:
+                    playBtn.innerHTML = '<span>⏸️</span> 播放中';
+                    pauseBtn.disabled = false;
+                    break;
+                case ReplayStatus.PAUSED:
+                    playBtn.innerHTML = '<span>▶️</span> 继续';
+                    pauseBtn.disabled = true;
+                    break;
+                case ReplayStatus.COMPLETED:
+                    playBtn.innerHTML = '<span>🔄</span> 重播';
+                    pauseBtn.disabled = true;
+                    break;
+            }
+        }
+
+        // 播放按钮
+        document.getElementById('playBtn').addEventListener('click', () => {
+            const status = replayController.getStatus();
+            if (status === ReplayStatus.PLAYING) {
+                replayController.pause();
+            } else {
+                replayController.play();
+            }
+        });
+
+        // 暂停按钮
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            replayController.pause();
+        });
+
+        // 重置按钮
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            replayController.reset();
+        });
+
+        // 倍速选择
+        document.getElementById('speedSelect').addEventListener('change', (e) => {
+            const speed = parseFloat(e.target.value);
+            replayController.setSpeed(speed);
+            window.showToast(`回放速度已设置为 ${speed}x`, 'info', '倍速调整');
+        });
+
+        // 进度滑块
+        const progressSlider = document.getElementById('progressSlider');
+        let isDragging = false;
+
+        progressSlider.addEventListener('mousedown', () => {
+            isDragging = true;
+        });
+
+        progressSlider.addEventListener('input', (e) => {
+            if (isDragging) {
+                const progress = parseFloat(e.target.value) / 100;
+                replayController.seek(progress);
+            }
+        });
+
+        progressSlider.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        progressSlider.addEventListener('change', (e) => {
+            const progress = parseFloat(e.target.value) / 100;
+            replayController.seek(progress);
+        });
+
+        // 触摸设备支持
+        progressSlider.addEventListener('touchstart', () => {
+            isDragging = true;
+        });
+
+        progressSlider.addEventListener('touchmove', (e) => {
+            if (isDragging) {
+                const progress = parseFloat(e.target.value) / 100;
+                replayController.seek(progress);
+            }
+        });
+
+        progressSlider.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+
+        // 加载示例签名
+        document.getElementById('loadSampleBtn').addEventListener('click', () => {
+            const samplePoints = generateSampleSignature();
+            
+            // 在签名画布上绘制示例签名
+            const canvas = document.getElementById('signatureCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            document.getElementById('canvasPlaceholder').style.display = 'none';
+            
+            // 绘制示例签名
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#1a202c';
+            
+            const strokes = [];
+            let currentStroke = null;
+            let lastTimestamp = null;
+            const GAP_THRESHOLD = 100;
+            
+            samplePoints.forEach((point, index) => {
+                if (index === 0 || (lastTimestamp && point.timestamp - lastTimestamp > GAP_THRESHOLD)) {
+                    if (currentStroke) {
+                        strokes.push(currentStroke);
+                    }
+                    currentStroke = [point];
+                } else {
+                    currentStroke.push(point);
+                }
+                lastTimestamp = point.timestamp;
+            });
+            if (currentStroke) {
+                strokes.push(currentStroke);
+            }
+            
+            strokes.forEach(stroke => {
+                if (stroke.length < 2) return;
+                ctx.beginPath();
+                ctx.moveTo(stroke[0].x, stroke[0].y);
+                for (let i = 1; i < stroke.length; i++) {
+                    ctx.lineTo(stroke[i].x, stroke[i].y);
+                }
+                ctx.stroke();
+            });
+            
+            // 设置为当前签名数据
+            window.signaturePoints = samplePoints;
+            window.startTime = samplePoints[0].timestamp;
+            window.signatureStartTime = samplePoints[0].timestamp;
+            window.strokeCount = strokes.length;
+            
+            // 计算总距离
+            window.totalDistance = 0;
+            samplePoints.reduce((prev, curr) => {
+                if (prev) {
+                    const dx = curr.x - prev.x;
+                    const dy = curr.y - prev.y;
+                    window.totalDistance += Math.sqrt(dx * dx + dy * dy);
+                }
+                return curr;
+            }, null);
+            
+            window.updateFeatures();
+            
+            // 设置到回放控制器
+            window.savedSignatureData = samplePoints;
+            if (window.replayController) {
+                window.replayController.setSignatureData(window.savedSignatureData);
+            }
+            window.enableReplayControls();
+            
+            window.showToast('示例签名已加载', 'success');
+        });
+
+        // 初始化时禁用回放控制
+        window.disableReplayControls();
     </script>
 </body>
 

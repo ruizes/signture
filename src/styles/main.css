@@ -259,7 +259,8 @@ body {
     margin-bottom: 24px;
 }
 
-#signatureCanvas {
+#signatureCanvas,
+#replayCanvas {
     width: 100%;
     height: 300px;
     border: 3px dashed #cbd5e1;
@@ -273,6 +274,16 @@ body {
     border-color: #3b82f6;
     background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
     box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+#replayCanvas {
+    cursor: default;
+    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+}
+
+#replayCanvas:hover {
+    border-color: #0ea5e9;
+    box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.1);
 }
 
 .canvas-placeholder {
@@ -292,6 +303,103 @@ body {
     justify-content: center;
 }
 
+.replay-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.speed-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.speed-control label {
+    font-weight: 600;
+    color: #1a202c;
+    font-size: 0.95rem;
+}
+
+.speed-control select {
+    padding: 8px 16px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #1a202c;
+    background: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.speed-control select:hover {
+    border-color: #0ea5e9;
+}
+
+.speed-control select:focus {
+    outline: none;
+    border-color: #0ea5e9;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+}
+
+.progress-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#progressSlider {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, #e2e8f0 0%, #cbd5e1 100%);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#progressSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.4);
+    transition: all 0.2s ease;
+}
+
+#progressSlider::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.6);
+}
+
+#progressSlider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.4);
+    transition: all 0.2s ease;
+}
+
+#progressSlider::-moz-range-thumb:hover {
+    transform: scale(1.2);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.6);
+}
+
+#progressText {
+    font-weight: 700;
+    color: #0ea5e9;
+    min-width: 50px;
+    text-align: right;
+    font-size: 0.95rem;
+}
+
 .btn {
     padding: 14px 32px;
     border: none;
@@ -302,6 +410,27 @@ body {
     transition: all 0.3s ease;
     position: relative;
     overflow: hidden;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.btn-outline {
+    background: transparent;
+    border: 2px solid #64748b;
+    color: #64748b;
+    box-shadow: none;
+}
+
+.btn-outline:hover:not(:disabled) {
+    background: #64748b;
+    color: white;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(100, 116, 139, 0.4);
 }
 
 .btn::before {
