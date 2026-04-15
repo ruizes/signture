@@ -24,6 +24,15 @@
                     <a href="#" class="nav-link" data-page="management">签名管理</a>
                     <a href="#" class="nav-link" data-page="settings">系统设置</a>
                 </nav>
+                <div class="user-actions" id="userActions">
+                    <button class="btn btn-outline btn-login" id="loginBtn">登录</button>
+                    <button class="btn btn-outline btn-register" id="registerBtn">注册</button>
+                </div>
+                <div class="user-info" id="userInfo" style="display: none;">
+                    <span class="user-avatar" id="userAvatar">👤</span>
+                    <span class="user-name" id="userNameDisplay">用户名</span>
+                    <button class="btn btn-outline btn-logout" id="logoutBtn">退出</button>
+                </div>
             </div>
         </div>
     </header>
@@ -134,6 +143,71 @@
         </div>
     </main>
 
+    <div class="modal-overlay" id="loginModal" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">用户登录</h3>
+                <button class="modal-close" onclick="closeLoginModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="loginForm" class="auth-form">
+                    <div class="form-group">
+                        <label for="loginUsername">用户名</label>
+                        <input type="text" id="loginUsername" name="username" placeholder="请输入用户名" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">密码</label>
+                        <input type="password" id="loginPassword" name="password" placeholder="请输入密码" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">登录</button>
+                    <div class="auth-switch">
+                        <span>还没有账号？</span>
+                        <a href="javascript:void(0)" onclick="switchToRegister()">立即注册</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="registerModal" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">用户注册</h3>
+                <button class="modal-close" onclick="closeRegisterModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="registerForm" class="auth-form">
+                    <div class="form-group">
+                        <label for="registerUsername">用户名 <span class="required">*</span></label>
+                        <input type="text" id="registerUsername" name="username" placeholder="3-50个字符，支持字母、数字、下划线、中文" required>
+                        <div class="form-hint" id="usernameHint"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="registerPassword">密码 <span class="required">*</span></label>
+                        <input type="password" id="registerPassword" name="password" placeholder="至少6个字符" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="confirmPassword">确认密码 <span class="required">*</span></label>
+                        <input type="password" id="confirmPassword" name="confirmPassword" placeholder="请再次输入密码" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="registerEmail">邮箱</label>
+                        <input type="email" id="registerEmail" name="email" placeholder="请输入邮箱（选填）">
+                    </div>
+                    <div class="form-group">
+                        <label for="registerRealName">真实姓名</label>
+                        <input type="text" id="registerRealName" name="realName" placeholder="请输入真实姓名（选填）">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">注册</button>
+                    <div class="auth-switch">
+                        <span>已有账号？</span>
+                        <a href="javascript:void(0)" onclick="switchToLogin()">立即登录</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <footer class="footer">
         <div class="container">
             <div class="footer-content">
@@ -177,6 +251,200 @@
                 toast.classList.add('hiding');
                 setTimeout(() => toast.remove(), 300);
             }, 3000);
+        }
+
+        const API_BASE_URL = 'http://localhost:8080/api';
+
+        let currentUser = null;
+
+        function getAuthHeaders() {
+            const token = localStorage.getItem('token');
+            return {
+                'Content-Type': 'application/json',
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+            };
+        }
+
+        async function apiRequest(endpoint, options = {}) {
+            const url = `${API_BASE_URL}${endpoint}`;
+            const config = {
+                ...options,
+                headers: {
+                    ...getAuthHeaders(),
+                    ...options.headers
+                }
+            };
+
+            try {
+                const response = await fetch(url, config);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || '请求失败');
+                }
+
+                return data;
+            } catch (error) {
+                console.error('API请求错误:', error);
+                throw error;
+            }
+        }
+
+        async function login(username, password) {
+            try {
+                const response = await apiRequest('/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify({ username, password })
+                });
+
+                if (response.success && response.data) {
+                    const userData = response.data;
+                    localStorage.setItem('token', userData.token);
+                    localStorage.setItem('user', JSON.stringify({
+                        id: userData.id,
+                        username: userData.username,
+                        email: userData.email,
+                        realName: userData.realName
+                    }));
+                    currentUser = {
+                        id: userData.id,
+                        username: userData.username,
+                        email: userData.email,
+                        realName: userData.realName
+                    };
+                    updateUserUI();
+                    closeLoginModal();
+                    showToast('登录成功！', 'success', '欢迎回来');
+                    return true;
+                }
+                return false;
+            } catch (error) {
+                showToast(error.message || '登录失败', 'error', '登录失败');
+                return false;
+            }
+        }
+
+        async function register(userData) {
+            try {
+                const response = await apiRequest('/auth/register', {
+                    method: 'POST',
+                    body: JSON.stringify(userData)
+                });
+
+                if (response.success && response.data) {
+                    const data = response.data;
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify({
+                        id: data.id,
+                        username: data.username,
+                        email: data.email,
+                        realName: data.realName
+                    }));
+                    currentUser = {
+                        id: data.id,
+                        username: data.username,
+                        email: data.email,
+                        realName: data.realName
+                    };
+                    updateUserUI();
+                    closeRegisterModal();
+                    showToast('注册成功！', 'success', '欢迎加入');
+                    return true;
+                }
+                return false;
+            } catch (error) {
+                showToast(error.message || '注册失败', 'error', '注册失败');
+                return false;
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            currentUser = null;
+            updateUserUI();
+            showToast('已退出登录', 'info');
+        }
+
+        function updateUserUI() {
+            const userActions = document.getElementById('userActions');
+            const userInfo = document.getElementById('userInfo');
+            const userNameDisplay = document.getElementById('userNameDisplay');
+
+            if (currentUser) {
+                userActions.style.display = 'none';
+                userInfo.style.display = 'flex';
+                userNameDisplay.textContent = currentUser.realName || currentUser.username;
+            } else {
+                userActions.style.display = 'flex';
+                userInfo.style.display = 'none';
+            }
+        }
+
+        function openLoginModal() {
+            document.getElementById('loginModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLoginModal() {
+            document.getElementById('loginModal').style.display = 'none';
+            document.body.style.overflow = 'auto';
+            document.getElementById('loginForm').reset();
+        }
+
+        function openRegisterModal() {
+            document.getElementById('registerModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeRegisterModal() {
+            document.getElementById('registerModal').style.display = 'none';
+            document.body.style.overflow = 'auto';
+            document.getElementById('registerForm').reset();
+            document.getElementById('usernameHint').textContent = '';
+        }
+
+        function switchToRegister() {
+            closeLoginModal();
+            openRegisterModal();
+        }
+
+        function switchToLogin() {
+            closeRegisterModal();
+            openLoginModal();
+        }
+
+        async function checkUsernameAvailability(username) {
+            if (username.length < 3) return;
+            try {
+                const response = await apiRequest(`/auth/check-username/${encodeURIComponent(username)}`, {
+                    method: 'GET'
+                });
+                const hint = document.getElementById('usernameHint');
+                if (response.data) {
+                    hint.textContent = '用户名已存在';
+                    hint.className = 'form-hint error';
+                } else {
+                    hint.textContent = '用户名可用';
+                    hint.className = 'form-hint success';
+                }
+            } catch (error) {
+                console.error('检查用户名失败:', error);
+            }
+        }
+
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            const userStr = localStorage.getItem('user');
+            if (token && userStr) {
+                try {
+                    currentUser = JSON.parse(userStr);
+                    updateUserUI();
+                } catch (error) {
+                    console.error('解析用户信息失败:', error);
+                    logout();
+                }
+            }
         }
 
         // 导航链接处理
@@ -378,8 +646,68 @@
             showToast(`已切换到${modeText}`, 'info', '模式切换');
         });
 
-        // 页面加载完成提示
+        document.getElementById('loginBtn').addEventListener('click', openLoginModal);
+        document.getElementById('registerBtn').addEventListener('click', openRegisterModal);
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            await login(username, password);
+        });
+
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            if (password !== confirmPassword) {
+                showToast('两次输入的密码不一致', 'warning', '注册失败');
+                return;
+            }
+
+            const userData = {
+                username: document.getElementById('registerUsername').value,
+                password: password,
+                email: document.getElementById('registerEmail').value || null,
+                realName: document.getElementById('registerRealName').value || null
+            };
+
+            if (!userData.email) delete userData.email;
+            if (!userData.realName) delete userData.realName;
+
+            await register(userData);
+        });
+
+        document.getElementById('registerUsername').addEventListener('blur', (e) => {
+            const username = e.target.value;
+            if (username.length >= 3) {
+                checkUsernameAvailability(username);
+            }
+        });
+
+        document.getElementById('loginModal').addEventListener('click', (e) => {
+            if (e.target.id === 'loginModal') {
+                closeLoginModal();
+            }
+        });
+
+        document.getElementById('registerModal').addEventListener('click', (e) => {
+            if (e.target.id === 'registerModal') {
+                closeRegisterModal();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeLoginModal();
+                closeRegisterModal();
+            }
+        });
+
         window.addEventListener('load', () => {
+            checkLoginStatus();
             setTimeout(() => {
                 showToast('欢迎使用动态签名验证系统！', 'success', '欢迎');
             }, 500);
