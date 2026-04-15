@@ -50,6 +50,32 @@
                             <button class="btn btn-primary" id="clearBtn">清除签名</button>
                             <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
                         </div>
+
+                        <div class="playback-controls" id="playbackControls" style="display: none;">
+                            <h4 class="playback-title">签名回放</h4>
+                            <div class="playback-main-controls">
+                                <button class="playback-btn" id="playPauseBtn" title="播放/暂停">
+                                    <span class="play-icon">▶</span>
+                                </button>
+                                <button class="playback-btn" id="resetBtn" title="重置">
+                                    <span class="reset-icon">⏮</span>
+                                </button>
+                            </div>
+                            <div class="playback-speed">
+                                <span class="speed-label">倍速:</span>
+                                <div class="speed-buttons">
+                                    <button class="speed-btn" data-speed="0.5">0.5x</button>
+                                    <button class="speed-btn active" data-speed="1">1x</button>
+                                    <button class="speed-btn" data-speed="2">2x</button>
+                                    <button class="speed-btn" data-speed="4">4x</button>
+                                </div>
+                            </div>
+                            <div class="playback-progress">
+                                <span class="progress-label">进度:</span>
+                                <input type="range" id="progressSlider" min="0" max="100" value="0" disabled>
+                                <span class="progress-value" id="progressValue">0%</span>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="card">
@@ -210,6 +236,16 @@
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1a202c';
 
+        // 签名轨迹记录和回放功能
+        let signaturePoints = [];
+        let isPlaying = false;
+        let isPaused = false;
+        let currentPlaybackIndex = 0;
+        let playbackSpeed = 1;
+        let playbackAnimationId = null;
+        let lastPlaybackTime = 0;
+        let originalSignatureData = null;
+
         // 鼠标事件
         canvas.addEventListener('mousedown', startDrawing);
         canvas.addEventListener('mousemove', draw);
@@ -247,13 +283,23 @@
         function startDrawing(e) {
             isDrawing = true;
             const coords = getCoordinates(e);
+            const timestamp = Date.now();
 
             if (!startTime) {
-                startTime = Date.now();
+                startTime = timestamp;
             }
 
             strokeCount++;
             lastPoint = coords;
+
+            // 记录新笔画的开始点
+            signaturePoints.push({
+                x: coords.x,
+                y: coords.y,
+                timestamp: timestamp,
+                isNewStroke: true,
+                strokeIndex: strokeCount
+            });
 
             ctx.beginPath();
             ctx.moveTo(coords.x, coords.y);
@@ -266,6 +312,7 @@
             if (!isDrawing) return;
 
             const coords = getCoordinates(e);
+            const timestamp = Date.now();
 
             // 计算距离
             if (lastPoint) {
@@ -273,6 +320,15 @@
                 const dy = coords.y - lastPoint.y;
                 totalDistance += Math.sqrt(dx * dx + dy * dy);
             }
+
+            // 记录轨迹点
+            signaturePoints.push({
+                x: coords.x,
+                y: coords.y,
+                timestamp: timestamp,
+                isNewStroke: false,
+                strokeIndex: strokeCount
+            });
 
             ctx.lineTo(coords.x, coords.y);
             ctx.stroke();
@@ -286,6 +342,33 @@
             isDrawing = false;
             ctx.closePath();
             lastPoint = null;
+
+            // 如果有签名，保存原始数据并显示回放控件
+            if (signaturePoints.length > 0) {
+                saveOriginalSignature();
+                showPlaybackControls();
+            }
+        }
+
+        // 保存原始签名数据（用于回放后恢复）
+        function saveOriginalSignature() {
+            originalSignatureData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        }
+
+        // 显示回放控制面板
+        function showPlaybackControls() {
+            const playbackControls = document.getElementById('playbackControls');
+            playbackControls.style.display = 'block';
+
+            // 启用进度条
+            const progressSlider = document.getElementById('progressSlider');
+            progressSlider.disabled = false;
+        }
+
+        // 隐藏回放控制面板
+        function hidePlaybackControls() {
+            const playbackControls = document.getElementById('playbackControls');
+            playbackControls.style.display = 'none';
         }
 
         function updateFeatures() {
@@ -308,15 +391,43 @@
 
         // 清除签名
         document.getElementById('clearBtn').addEventListener('click', () => {
+            // 如果正在播放，先停止
+            if (isPlaying) {
+                stopPlayback();
+            }
+
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             placeholder.style.display = 'block';
             startTime = null;
             strokeCount = 0;
             totalDistance = 0;
             lastPoint = null;
+
+            // 清除轨迹数据
+            signaturePoints = [];
+            originalSignatureData = null;
+
+            // 隐藏回放控件
+            hidePlaybackControls();
+            resetPlaybackUI();
+
             resetFeatures();
             showToast('签名已清除', 'success');
         });
+
+        // 重置回放UI状态
+        function resetPlaybackUI() {
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const progressSlider = document.getElementById('progressSlider');
+            const progressValue = document.getElementById('progressValue');
+
+            // 重置播放按钮图标
+            playPauseBtn.querySelector('.play-icon').textContent = '▶';
+
+            // 重置进度条
+            progressSlider.value = 0;
+            progressValue.textContent = '0%';
+        }
 
         // 验证签名
         document.getElementById('verifyBtn').addEventListener('click', () => {
@@ -377,6 +488,243 @@
             const modeText = getModeText(e.target.value);
             showToast(`已切换到${modeText}`, 'info', '模式切换');
         });
+
+        // 签名回放控制逻辑
+        function startPlayback() {
+            if (signaturePoints.length === 0) {
+                showToast('请先绘制签名后再进行回放', 'warning', '回放失败');
+                return;
+            }
+
+            // 如果是首次播放或已暂停，重新开始
+            if (currentPlaybackIndex === 0 || !isPaused) {
+                // 清空画布
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                currentPlaybackIndex = 0;
+                lastPlaybackTime = 0;
+            }
+
+            isPlaying = true;
+            isPaused = false;
+
+            // 更新按钮状态
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            playPauseBtn.querySelector('.play-icon').textContent = '⏸';
+
+            // 开始动画
+            requestAnimationFrame(playbackAnimation);
+        }
+
+        function pausePlayback() {
+            isPlaying = false;
+            isPaused = true;
+
+            // 更新按钮状态
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            playPauseBtn.querySelector('.play-icon').textContent = '▶';
+
+            // 取消动画
+            if (playbackAnimationId) {
+                cancelAnimationFrame(playbackAnimationId);
+                playbackAnimationId = null;
+            }
+        }
+
+        function stopPlayback() {
+            isPlaying = false;
+            isPaused = false;
+            currentPlaybackIndex = 0;
+
+            // 更新按钮状态
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            playPauseBtn.querySelector('.play-icon').textContent = '▶';
+
+            // 取消动画
+            if (playbackAnimationId) {
+                cancelAnimationFrame(playbackAnimationId);
+                playbackAnimationId = null;
+            }
+
+            // 恢复原始签名
+            if (originalSignatureData) {
+                ctx.putImageData(originalSignatureData, 0, 0);
+            }
+
+            // 重置进度条
+            updateProgress(0);
+        }
+
+        function playbackAnimation(timestamp) {
+            if (!isPlaying) return;
+
+            // 初始化时间
+            if (lastPlaybackTime === 0) {
+                lastPlaybackTime = timestamp;
+            }
+
+            // 计算时间差（考虑倍速）
+            const elapsedTime = (timestamp - lastPlaybackTime) * playbackSpeed;
+            lastPlaybackTime = timestamp;
+
+            // 获取当前点的时间戳
+            if (currentPlaybackIndex >= signaturePoints.length) {
+                // 播放结束
+                finishPlayback();
+                return;
+            }
+
+            // 计算应该播放到哪个点
+            const startTime = signaturePoints[0].timestamp;
+            let targetTime = signaturePoints[currentPlaybackIndex].timestamp - startTime;
+
+            // 累加时间直到达到应该播放的点
+            while (currentPlaybackIndex < signaturePoints.length) {
+                const currentPoint = signaturePoints[currentPlaybackIndex];
+                const pointTime = currentPoint.timestamp - startTime;
+
+                // 如果需要新笔画
+                if (currentPoint.isNewStroke) {
+                    ctx.beginPath();
+                    ctx.moveTo(currentPoint.x, currentPoint.y);
+                } else {
+                    ctx.lineTo(currentPoint.x, currentPoint.y);
+                    ctx.stroke();
+                }
+
+                currentPlaybackIndex++;
+
+                // 更新进度
+                const progress = (currentPlaybackIndex / signaturePoints.length) * 100;
+                updateProgress(progress);
+
+                // 检查是否需要等待（简化的时间控制）
+                if (currentPlaybackIndex < signaturePoints.length) {
+                    const nextPointTime = signaturePoints[currentPlaybackIndex].timestamp - startTime;
+                    if (nextPointTime - pointTime > 50) {
+                        // 有较大时间间隔，使用setTimeout来等待
+                        setTimeout(() => {
+                            if (isPlaying) {
+                                requestAnimationFrame(playbackAnimation);
+                            }
+                        }, (nextPointTime - pointTime) / playbackSpeed);
+                        return;
+                    }
+                }
+            }
+
+            // 继续下一帧
+            if (isPlaying && currentPlaybackIndex < signaturePoints.length) {
+                playbackAnimationId = requestAnimationFrame(playbackAnimation);
+            } else {
+                finishPlayback();
+            }
+        }
+
+        function finishPlayback() {
+            isPlaying = false;
+            isPaused = false;
+            currentPlaybackIndex = 0;
+
+            // 更新按钮状态
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            playPauseBtn.querySelector('.play-icon').textContent = '▶';
+
+            // 恢复原始签名
+            if (originalSignatureData) {
+                ctx.putImageData(originalSignatureData, 0, 0);
+            }
+
+            // 重置进度条
+            updateProgress(100);
+
+            showToast('签名回放完成', 'info', '回放完成');
+        }
+
+        function updateProgress(percentage) {
+            const progressSlider = document.getElementById('progressSlider');
+            const progressValue = document.getElementById('progressValue');
+
+            progressSlider.value = percentage;
+            progressValue.textContent = `${Math.round(percentage)}%`;
+        }
+
+        // 播放/暂停按钮事件
+        document.getElementById('playPauseBtn').addEventListener('click', () => {
+            if (signaturePoints.length === 0) {
+                showToast('请先绘制签名后再进行回放', 'warning', '回放失败');
+                return;
+            }
+
+            if (isPlaying) {
+                pausePlayback();
+            } else {
+                startPlayback();
+            }
+        });
+
+        // 重置按钮事件
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (signaturePoints.length === 0) {
+                showToast('没有可回放的签名', 'warning', '重置失败');
+                return;
+            }
+
+            stopPlayback();
+            showToast('回放已重置', 'info');
+        });
+
+        // 倍速按钮事件
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                // 移除所有按钮的active状态
+                document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+
+                // 激活当前按钮
+                e.currentTarget.classList.add('active');
+
+                // 设置倍速
+                playbackSpeed = parseFloat(e.currentTarget.dataset.speed);
+
+                showToast(`已切换到${playbackSpeed}x倍速`, 'info', '倍速切换');
+            });
+        });
+
+        // 进度条事件（允许用户拖拽进度）
+        document.getElementById('progressSlider').addEventListener('input', (e) => {
+            if (signaturePoints.length === 0) return;
+
+            const percentage = parseFloat(e.target.value);
+            currentPlaybackIndex = Math.floor((percentage / 100) * signaturePoints.length);
+
+            // 更新进度显示
+            updateProgress(percentage);
+
+            // 如果正在播放，暂停
+            if (isPlaying) {
+                pausePlayback();
+            }
+
+            // 立即绘制到该进度
+            drawToProgress(currentPlaybackIndex);
+        });
+
+        // 绘制到指定进度
+        function drawToProgress(targetIndex) {
+            if (signaturePoints.length === 0) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < targetIndex && i < signaturePoints.length; i++) {
+                const point = signaturePoints[i];
+                if (point.isNewStroke) {
+                    ctx.beginPath();
+                    ctx.moveTo(point.x, point.y);
+                } else {
+                    ctx.lineTo(point.x, point.y);
+                    ctx.stroke();
+                }
+            }
+        }
 
         // 页面加载完成提示
         window.addEventListener('load', () => {
