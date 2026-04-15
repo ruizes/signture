@@ -39,102 +39,128 @@
 
     <main class="main">
         <div class="container">
-            <div class="section intro">
-                <h2 class="section-title">基于模式识别的动态签名验证</h2>
-                <p class="section-desc">利用先进的模式识别技术，实现手写签名的自动化识别与真伪鉴别</p>
-            </div>
-
-            <div class="content-grid">
-                <div class="left-panel">
-                    <div class="card">
-                        <h3 class="card-title">
-                            <span class="card-icon">📝</span>
-                            签名输入区域
-                        </h3>
-                        <div class="canvas-container">
-                            <canvas id="signatureCanvas" width="500" height="300"></canvas>
-                            <div class="canvas-placeholder" id="canvasPlaceholder">请在上方绘制您的签名</div>
-                        </div>
-                        <div class="button-group">
-                            <button class="btn btn-primary" id="clearBtn">清除签名</button>
-                            <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
-                        </div>
+            <div class="login-protect" id="loginProtect">
+                <div class="login-protect-card">
+                    <div class="login-protect-icon">🔒</div>
+                    <h2 class="login-protect-title">欢迎使用签名验证系统</h2>
+                    <p class="login-protect-desc">登录后即可使用所有签名验证功能</p>
+                    <div class="login-protect-actions">
+                        <button class="btn btn-primary btn-large" onclick="openLoginModal()">
+                            <span class="btn-icon">🔐</span> 立即登录
+                        </button>
+                        <button class="btn btn-outline btn-large" onclick="openRegisterModal()">
+                            <span class="btn-icon">✨</span> 注册账号
+                        </button>
                     </div>
-
-                    <div class="card">
-                        <h3 class="card-title">
-                            <span class="card-icon">⚙️</span>
-                            验证参数
-                        </h3>
-                        <div class="form-group">
-                            <label for="threshold">匹配阈值:</label>
-                            <input type="range" id="threshold" min="0" max="100" value="85">
-                            <span class="range-value" id="thresholdValue">85%</span>
-                        </div>
-                        <div class="form-group">
-                            <label for="mode">验证模式:</label>
-                            <select id="mode">
-                                <option value="dynamic">动态模式</option>
-                                <option value="static">静态模式</option>
-                                <option value="hybrid">混合模式</option>
-                            </select>
-                        </div>
+                    <div class="login-protect-footer">
+                        <p>💡 登录后可以：</p>
+                        <ul>
+                            <li>✍️ 绘制和验证签名</li>
+                            <li>💾 保存和管理签名</li>
+                            <li>📊 查看验证历史记录</li>
+                        </ul>
                     </div>
                 </div>
+            </div>
 
-                <div class="right-panel">
-                    <div class="card">
-                        <h3 class="card-title">
-                            <span class="card-icon">📊</span>
-                            验证结果
-                        </h3>
-                        <div class="result-area" id="resultArea">
-                            <div class="result-placeholder">等待验证...</div>
+            <div class="app-content" id="appContent" style="display: none;">
+                <div class="section intro">
+                    <h2 class="section-title">基于模式识别的动态签名验证</h2>
+                    <p class="section-desc">利用先进的模式识别技术，实现手写签名的自动化识别与真伪鉴别</p>
+                </div>
+
+                <div class="content-grid">
+                    <div class="left-panel">
+                        <div class="card">
+                            <h3 class="card-title">
+                                <span class="card-icon">📝</span>
+                                签名输入区域
+                            </h3>
+                            <div class="canvas-container">
+                                <canvas id="signatureCanvas" width="500" height="300"></canvas>
+                                <div class="canvas-placeholder" id="canvasPlaceholder">请在上方绘制您的签名</div>
+                            </div>
+                            <div class="button-group">
+                                <button class="btn btn-primary" id="clearBtn">清除签名</button>
+                                <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3 class="card-title">
+                                <span class="card-icon">⚙️</span>
+                                验证参数
+                            </h3>
+                            <div class="form-group">
+                                <label for="threshold">匹配阈值:</label>
+                                <input type="range" id="threshold" min="0" max="100" value="85">
+                                <span class="range-value" id="thresholdValue">85%</span>
+                            </div>
+                            <div class="form-group">
+                                <label for="mode">验证模式:</label>
+                                <select id="mode">
+                                    <option value="dynamic">动态模式</option>
+                                    <option value="static">静态模式</option>
+                                    <option value="hybrid">混合模式</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="card">
-                        <h3 class="card-title">
-                            <span class="card-icon">🔍</span>
-                            识别特征
-                        </h3>
-                        <div class="features" id="features">
-                            <div class="feature-item">
-                                <span class="feature-label">笔画速度:</span>
-                                <span class="feature-value" id="strokeSpeed">-</span>
-                            </div>
-                            <div class="feature-item">
-                                <span class="feature-label">笔画压力:</span>
-                                <span class="feature-value" id="strokePressure">-</span>
-                            </div>
-                            <div class="feature-item">
-                                <span class="feature-label">笔画顺序:</span>
-                                <span class="feature-value" id="strokeOrder">-</span>
-                            </div>
-                            <div class="feature-item">
-                                <span class="feature-label">签名时长:</span>
-                                <span class="feature-value" id="signDuration">-</span>
+                    <div class="right-panel">
+                        <div class="card">
+                            <h3 class="card-title">
+                                <span class="card-icon">📊</span>
+                                验证结果
+                            </h3>
+                            <div class="result-area" id="resultArea">
+                                <div class="result-placeholder">等待验证...</div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="card">
-                        <h3 class="card-title">
-                            <span class="card-icon">📋</span>
-                            最近验证记录
-                        </h3>
-                        <div class="records">
-                            <div class="record-item">
-                                <span class="record-time">2025-12-23 14:30</span>
-                                <span class="record-result success">通过</span>
+                        <div class="card">
+                            <h3 class="card-title">
+                                <span class="card-icon">🔍</span>
+                                识别特征
+                            </h3>
+                            <div class="features" id="features">
+                                <div class="feature-item">
+                                    <span class="feature-label">笔画速度:</span>
+                                    <span class="feature-value" id="strokeSpeed">-</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-label">笔画压力:</span>
+                                    <span class="feature-value" id="strokePressure">-</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-label">笔画顺序:</span>
+                                    <span class="feature-value" id="strokeOrder">-</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-label">签名时长:</span>
+                                    <span class="feature-value" id="signDuration">-</span>
+                                </div>
                             </div>
-                            <div class="record-item">
-                                <span class="record-time">2025-12-23 14:25</span>
-                                <span class="record-result failed">未通过</span>
-                            </div>
-                            <div class="record-item">
-                                <span class="record-time">2025-12-23 14:20</span>
-                                <span class="record-result success">通过</span>
+                        </div>
+
+                        <div class="card">
+                            <h3 class="card-title">
+                                <span class="card-icon">📋</span>
+                                最近验证记录
+                            </h3>
+                            <div class="records">
+                                <div class="record-item">
+                                    <span class="record-time">2025-12-23 14:30</span>
+                                    <span class="record-result success">通过</span>
+                                </div>
+                                <div class="record-item">
+                                    <span class="record-time">2025-12-23 14:25</span>
+                                    <span class="record-result failed">未通过</span>
+                                </div>
+                                <div class="record-item">
+                                    <span class="record-time">2025-12-23 14:20</span>
+                                    <span class="record-result success">通过</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -314,6 +340,7 @@
                     };
                     updateUserUI();
                     closeLoginModal();
+                    showAppContent(true);
                     showToast('登录成功！', 'success', '欢迎回来');
                     return true;
                 }
@@ -348,6 +375,7 @@
                     };
                     updateUserUI();
                     closeRegisterModal();
+                    showAppContent(true);
                     showToast('注册成功！', 'success', '欢迎加入');
                     return true;
                 }
@@ -363,6 +391,7 @@
             localStorage.removeItem('user');
             currentUser = null;
             updateUserUI();
+            showAppContent(false);
             showToast('已退出登录', 'info');
         }
 
@@ -378,6 +407,19 @@
             } else {
                 userActions.style.display = 'flex';
                 userInfo.style.display = 'none';
+            }
+        }
+
+        function showAppContent(show) {
+            const loginProtect = document.getElementById('loginProtect');
+            const appContent = document.getElementById('appContent');
+
+            if (show) {
+                loginProtect.style.display = 'none';
+                appContent.style.display = 'block';
+            } else {
+                loginProtect.style.display = 'flex';
+                appContent.style.display = 'none';
             }
         }
 
@@ -440,10 +482,13 @@
                 try {
                     currentUser = JSON.parse(userStr);
                     updateUserUI();
+                    showAppContent(true);
                 } catch (error) {
                     console.error('解析用户信息失败:', error);
                     logout();
                 }
+            } else {
+                showAppContent(false);
             }
         }
 
