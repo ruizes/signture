@@ -49,6 +49,7 @@
                         <div class="button-group">
                             <button class="btn btn-primary" id="clearBtn">清除签名</button>
                             <button class="btn btn-secondary" id="verifyBtn">验证签名</button>
+                            <button class="btn btn-success" id="exportBtn">导出签名</button>
                         </div>
                     </div>
 
@@ -376,6 +377,55 @@
         document.getElementById('mode').addEventListener('change', (e) => {
             const modeText = getModeText(e.target.value);
             showToast(`已切换到${modeText}`, 'info', '模式切换');
+        });
+
+        // 导出签名为JPG
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            // 检查是否有签名
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const hasSignature = imageData.data.some((channel, index) => {
+                return index % 4 === 3 && channel !== 0;
+            });
+
+            if (!hasSignature) {
+                showToast('请先绘制签名后再进行导出', 'warning', '导出失败');
+                return;
+            }
+
+            // 创建一个临时canvas用于添加白色背景（JPG不支持透明）
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+
+            // 填充白色背景
+            tempCtx.fillStyle = '#ffffff';
+            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+            // 绘制原始签名
+            tempCtx.drawImage(canvas, 0, 0);
+
+            // 导出为JPG格式
+            try {
+                // 使用较高的质量参数（0.95）
+                const jpgDataUrl = tempCanvas.toDataURL('image/jpeg', 0.95);
+
+                // 创建下载链接
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                link.download = `signature-${timestamp}.jpg`;
+                link.href = jpgDataUrl;
+
+                // 触发下载
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                showToast('签名图片已成功导出为JPG格式', 'success', '导出成功');
+            } catch (error) {
+                console.error('导出签名失败:', error);
+                showToast('导出签名失败，请重试', 'error', '导出失败');
+            }
         });
 
         // 页面加载完成提示
